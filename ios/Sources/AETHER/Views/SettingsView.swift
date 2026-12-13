@@ -32,6 +32,8 @@ struct SettingsView: View {
                             accountCard
                         }
 
+                        PlaybackPreferencesView()
+
                         VStack(alignment: .leading, spacing: 8) {
                             Text("About this connection")
                                 .font(AETHERFont.display(22))

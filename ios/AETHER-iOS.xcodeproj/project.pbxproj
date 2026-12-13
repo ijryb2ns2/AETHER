@@ -25,6 +25,7 @@
 		7C23F86F95AAC49111299917 /* LyricsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE2547460D72AA7055359470 /* LyricsView.swift */; };
 		53EC2F77E9FAD20F09DEBC8D /* MiniPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D54D2233B97C942E7A479CD /* MiniPlayerView.swift */; };
 		A89FC224CF9B92D8A5DB0C8D /* NowPlayingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D5EAD251BE110C12059B865 /* NowPlayingView.swift */; };
+		49A27FEED97B31BFA53732E8 /* PlaybackPreferencesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88ADE5FAF0F53741BEFA1E10 /* PlaybackPreferencesView.swift */; };
 		9D8ACE6980C67D9395AC939F /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 614E1BD99292233225650C45 /* SettingsView.swift */; };
 		F1A1F82005C00BFC1B0E052A /* YouTubeMusicSignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9D4895629D3A7A666A7B819 /* YouTubeMusicSignInView.swift */; };
 		46EBB1C1D4F9BA9FDA82B54E /* EqMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78540E6F95BC2B7324FEFDBA /* EqMath.swift */; };
@@ -66,6 +67,7 @@
 		FE2547460D72AA7055359470 /* LyricsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsView.swift; sourceTree = "<group>"; };
 		6D54D2233B97C942E7A479CD /* MiniPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiniPlayerView.swift; sourceTree = "<group>"; };
 		9D5EAD251BE110C12059B865 /* NowPlayingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingView.swift; sourceTree = "<group>"; };
+		88ADE5FAF0F53741BEFA1E10 /* PlaybackPreferencesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackPreferencesView.swift; sourceTree = "<group>"; };
 		614E1BD99292233225650C45 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		A9D4895629D3A7A666A7B819 /* YouTubeMusicSignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubeMusicSignInView.swift; sourceTree = "<group>"; };
 		78540E6F95BC2B7324FEFDBA /* EqMath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EqMath.swift; sourceTree = "<group>"; };
@@ -165,6 +167,7 @@
 				FE2547460D72AA7055359470 /* LyricsView.swift */,
 				6D54D2233B97C942E7A479CD /* MiniPlayerView.swift */,
 				9D5EAD251BE110C12059B865 /* NowPlayingView.swift */,
+				88ADE5FAF0F53741BEFA1E10 /* PlaybackPreferencesView.swift */,
 				614E1BD99292233225650C45 /* SettingsView.swift */,
 				A9D4895629D3A7A666A7B819 /* YouTubeMusicSignInView.swift */,
 			);
@@ -321,6 +324,7 @@
 				7C23F86F95AAC49111299917 /* LyricsView.swift in Sources */,
 				53EC2F77E9FAD20F09DEBC8D /* MiniPlayerView.swift in Sources */,
 				A89FC224CF9B92D8A5DB0C8D /* NowPlayingView.swift in Sources */,
+				49A27FEED97B31BFA53732E8 /* PlaybackPreferencesView.swift in Sources */,
 				9D8ACE6980C67D9395AC939F /* SettingsView.swift in Sources */,
 				F1A1F82005C00BFC1B0E052A /* YouTubeMusicSignInView.swift in Sources */,
 				46EBB1C1D4F9BA9FDA82B54E /* EqMath.swift in Sources */,
