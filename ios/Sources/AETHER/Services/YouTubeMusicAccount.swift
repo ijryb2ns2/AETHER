@@ -29,6 +29,9 @@ final class YouTubeMusicAccount: ObservableObject {
     @Published private(set) var videosByPlaylist: [String: [YouTubePlaylistVideo]] = [:]
     @Published private(set) var loadingPlaylistIDs: Set<String> = []
     @Published private(set) var playlistErrors: [String: String] = [:]
+    @Published private(set) var searchResults: [YouTubePlaylistVideo] = []
+    @Published private(set) var isSearching = false
+    @Published private(set) var searchError: String?
     @Published private(set) var isLoading = false
     @Published private(set) var errorMessage: String?
 
@@ -59,7 +62,28 @@ final class YouTubeMusicAccount: ObservableObject {
         selectedPlaylistID = nil
         videosByPlaylist = [:]
         playlistErrors = [:]
+        searchResults = []
+        searchError = nil
         errorMessage = nil
+    }
+
+    func search(_ query: String) async {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { searchResults = []; searchError = nil; return }
+        guard let session = store.load() else {
+            searchResults = []
+            searchError = "Sign in to search YouTube Music."
+            return
+        }
+        isSearching = true
+        searchError = nil
+        defer { isSearching = false }
+        do {
+            searchResults = try await client.searchVideos(query: term, session: session)
+        } catch {
+            searchError = error.localizedDescription
+            if client.isUnauthorized(error) { disconnect() }
+        }
     }
 
     func refreshPlaylists() async {
@@ -159,6 +183,38 @@ private final class YouTubeMusicClient {
             pages += 1
         }
         return all
+    }
+
+    func searchVideos(query: String, session: YouTubeMusicWebSession) async throws -> [YouTubePlaylistVideo] {
+        let config = try await pageConfig(session: session)
+        let url = URL(string: "\(origin)/youtubei/v1/search?prettyPrint=false")!
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 30
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue(origin, forHTTPHeaderField: "Origin")
+        request.setValue("\(origin)/", forHTTPHeaderField: "Referer")
+        request.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36", forHTTPHeaderField: "User-Agent")
+        request.setValue("67", forHTTPHeaderField: "X-Youtube-Client-Name")
+        request.setValue(config.version, forHTTPHeaderField: "X-Youtube-Client-Version")
+        request.setValue("en", forHTTPHeaderField: "Accept-Language")
+        if let visitor = config.visitorData { request.setValue(visitor, forHTTPHeaderField: "X-Goog-Visitor-Id") }
+        request.setValue(session.cookieHeader, forHTTPHeaderField: "Cookie")
+        request.setValue(session.authorization(nowSeconds: Int64(Date().timeIntervalSince1970)), forHTTPHeaderField: "Authorization")
+        request.setValue("0", forHTTPHeaderField: "X-Goog-AuthUser")
+        var client: [String: Any] = ["clientName": "WEB_REMIX", "clientVersion": config.version,
+                                     "hl": "en", "gl": config.region ?? Locale.current.region?.identifier ?? "US"]
+        if let visitor = config.visitorData { client["visitorData"] = visitor }
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["context": ["client": client, "user": [:]], "query": query])
+        let (body, response) = try await urlSession.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw ClientError.badResponse }
+        if http.statusCode == 401 || http.statusCode == 403 { throw ClientError.unauthorized }
+        guard (200..<300).contains(http.statusCode) else { throw ClientError.server(http.statusCode) }
+        let json: Any
+        do { json = try JSONSerialization.jsonObject(with: body) }
+        catch { throw ClientError.badResponse }
+        return Self.parseVideos(json)
     }
 
     private func browse(browseID: String? = nil, continuation: String? = nil,

@@ -8,6 +8,7 @@ import UIKit
 struct LibraryView: View {
     @EnvironmentObject var player: FakePlayer
     @EnvironmentObject private var favorites: FavoriteTracks
+    @EnvironmentObject private var youtube: YouTubeMusicAccount
     @State private var query = ""
     @State private var favoritesOnly = false
     var onOpenNowPlaying: () -> Void = {}
@@ -50,6 +51,10 @@ struct LibraryView: View {
                             }
                         }
 
+                        if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            youtubeSearchResults
+                        }
+
                         Group {
                             if visibleTracks.isEmpty {
                                 ContentUnavailableView(
@@ -74,6 +79,48 @@ struct LibraryView: View {
             }
         }
         .background(Ink.black)
+        .task(id: query) {
+            let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !term.isEmpty else { return }
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            await youtube.search(term)
+        }
+    }
+
+    private var youtubeSearchResults: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("YOUTUBE MUSIC RESULTS").font(AETHERFont.label(10)).tracking(1.5).foregroundStyle(Ink.dim)
+                Spacer()
+                if youtube.isSearching { ProgressView().tint(.white).scaleEffect(0.8) }
+            }
+            if let message = youtube.searchError {
+                Text(message).font(AETHERFont.meta(12)).foregroundStyle(Ink.grey)
+            }
+            ForEach(youtube.searchResults) { result in
+                Button { youtube.openInYouTubeMusic(result) } label: {
+                    HStack(spacing: 11) {
+                        AsyncImage(url: result.artworkURL) { $0.resizable().scaledToFill() } placeholder: {
+                            RoundedRectangle(cornerRadius: 7).fill(Ink.coal)
+                                .overlay(Image(systemName: "music.note").foregroundStyle(Ink.grey))
+                        }
+                        .frame(width: 48, height: 48).clipShape(RoundedRectangle(cornerRadius: 7))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(result.title).font(AETHERFont.body(14)).foregroundStyle(.white).lineLimit(1)
+                            Text(result.channelTitle).font(AETHERFont.meta(11)).foregroundStyle(Ink.grey).lineLimit(1)
+                        }
+                        Spacer(minLength: 4)
+                        Image(systemName: "arrow.up.right.square").foregroundStyle(Ink.grey)
+                    }
+                    .padding(.vertical, 4)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(14)
+        .background(Ink.coal.opacity(0.45), in: RoundedRectangle(cornerRadius: 14))
     }
 
     private var searchField: some View {
