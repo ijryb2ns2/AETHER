@@ -11,7 +11,15 @@ struct YouTubePlaylistVideo: Identifiable, Hashable {
     let title: String
     let channelTitle: String
     let artworkURL: URL?
-    let playlistEntryID: String? = nil
+    let playlistEntryID: String?
+
+    init(id: String, title: String, channelTitle: String, artworkURL: URL?, playlistEntryID: String? = nil) {
+        self.id = id
+        self.title = title
+        self.channelTitle = channelTitle
+        self.artworkURL = artworkURL
+        self.playlistEntryID = playlistEntryID
+    }
 }
 
 struct YouTubePlaylist: Identifiable, Hashable {
