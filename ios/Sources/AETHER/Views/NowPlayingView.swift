@@ -18,6 +18,7 @@ struct NowPlayingView: View {
     @State private var queueCollapsed = false
     @State private var showLyrics = false
     @State private var showCastInfo = false
+    @State private var showVideoInfo = false
     var onClose: () -> Void = {}
 
     var body: some View {
@@ -48,6 +49,11 @@ struct NowPlayingView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text("AETHER can open playlists in YouTube Music, but does not control Cast devices in this version.")
+        }
+        .alert("Music video isn’t available yet", isPresented: $showVideoInfo) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Audio is playing here in AETHER. Native synchronized video playback is still being implemented.")
         }
     }
 
@@ -163,9 +169,12 @@ struct NowPlayingView: View {
     }
 
     private func coverView(width: CGFloat, height: CGFloat? = nil) -> some View {
-        Group {
-            if let img = UIImage(named: player.currentTrack.artwork.url(px: 800) ?? "statue-hera") {
-                Image(uiImage: img).resizable().scaledToFill()
+        let artwork = player.currentTrack.artwork.url(px: 800) ?? "statue-hera"
+        return Group {
+            if let url = URL(string: artwork), url.scheme == "https" {
+                AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { Ink.coal }
+            } else if let image = UIImage(named: artwork) {
+                Image(uiImage: image).resizable().scaledToFill()
             } else { Ink.coal }
         }
         .frame(width: width, height: height ?? width)
@@ -190,17 +199,20 @@ struct NowPlayingView: View {
                     .tracking(1.2)
                     .foregroundStyle(Ink.dim)
             }
+            if let error = player.playbackError {
+                Text(error).font(AETHERFont.meta(11)).foregroundStyle(Ink.signal).lineLimit(3)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var timeRow: some View {
         HStack {
-            Text(timeString(Int64(player.progress * Double(player.currentTrack.durationMs ?? 0))))
+            Text(timeString(Int64(player.progress * Double(player.state.durationMsForProgress ?? player.currentTrack.durationMs ?? 0))))
                 .font(AETHERFont.micro(9))
                 .foregroundStyle(Ink.grey)
             Spacer()
-            Text(timeString(player.currentTrack.durationMs))
+            Text(timeString(player.state.durationMsForProgress ?? player.currentTrack.durationMs))
                 .font(AETHERFont.micro(9))
                 .foregroundStyle(Ink.grey)
         }
@@ -239,7 +251,7 @@ struct NowPlayingView: View {
                 Button { showLyrics = true } label: {
                     Label("Lyrics", systemImage: "text.quote")
                 }
-                Button(action: openCurrentTrackInYouTubeMusic) {
+                Button { showVideoInfo = true } label: {
                     Label("Video", systemImage: "play.rectangle")
                 }
                 Button { showCastInfo = true } label: {
@@ -291,14 +303,6 @@ struct NowPlayingView: View {
         }
         .padding(16)
         .glass(cornerRadius: 20)
-    }
-
-    private func openCurrentTrackInYouTubeMusic() {
-        var components = URLComponents(string: "https://music.youtube.com/search")
-        components?.queryItems = [URLQueryItem(
-            name: "q", value: "\(player.currentTrack.title) \(player.currentTrack.artistLine)"
-        )]
-        if let url = components?.url { UIApplication.shared.open(url) }
     }
 
     private var queuedTracks: [Track] {

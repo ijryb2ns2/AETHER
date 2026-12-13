@@ -18,6 +18,7 @@
 		96174A2908E883F45ED02550 /* FavoriteTracks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AE11ED438F572772B6B69E8 /* FavoriteTracks.swift */; };
 		AB9EB5A1518451DCCB70F976 /* YouTubeMusicAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1228A30E4E6D7E80BE413A94 /* YouTubeMusicAccount.swift */; };
 		25F35B0C6F9FECE981035565 /* YouTubeMusicSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30287803D6D3664556807A90 /* YouTubeMusicSession.swift */; };
+		439CD47F315805774DCF189A /* YouTubeMusicStreamResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7721688C5797321FF9199FDD /* YouTubeMusicStreamResolver.swift */; };
 		616ECFD87AEC7247A9912ABB /* ElegantClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDEF140EB92F31C1CF51C8A6 /* ElegantClock.swift */; };
 		C787BD272DCE0EF89D0D4F14 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5D27E2CF7A0831A6E9A1B2F /* HomeView.swift */; };
 		C16A98B8A5D2F427C488900C /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AD46819D2A4D6E0606A2BB5 /* LibraryView.swift */; };
@@ -60,6 +61,7 @@
 		7AE11ED438F572772B6B69E8 /* FavoriteTracks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoriteTracks.swift; sourceTree = "<group>"; };
 		1228A30E4E6D7E80BE413A94 /* YouTubeMusicAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubeMusicAccount.swift; sourceTree = "<group>"; };
 		30287803D6D3664556807A90 /* YouTubeMusicSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubeMusicSession.swift; sourceTree = "<group>"; };
+		7721688C5797321FF9199FDD /* YouTubeMusicStreamResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubeMusicStreamResolver.swift; sourceTree = "<group>"; };
 		BDEF140EB92F31C1CF51C8A6 /* ElegantClock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElegantClock.swift; sourceTree = "<group>"; };
 		E5D27E2CF7A0831A6E9A1B2F /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		3AD46819D2A4D6E0606A2BB5 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
@@ -188,6 +190,7 @@
 			children = (
 				1228A30E4E6D7E80BE413A94 /* YouTubeMusicAccount.swift */,
 				30287803D6D3664556807A90 /* YouTubeMusicSession.swift */,
+				7721688C5797321FF9199FDD /* YouTubeMusicStreamResolver.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -317,6 +320,7 @@
 				96174A2908E883F45ED02550 /* FavoriteTracks.swift in Sources */,
 				AB9EB5A1518451DCCB70F976 /* YouTubeMusicAccount.swift in Sources */,
 				25F35B0C6F9FECE981035565 /* YouTubeMusicSession.swift in Sources */,
+				439CD47F315805774DCF189A /* YouTubeMusicStreamResolver.swift in Sources */,
 				616ECFD87AEC7247A9912ABB /* ElegantClock.swift in Sources */,
 				C787BD272DCE0EF89D0D4F14 /* HomeView.swift in Sources */,
 				C16A98B8A5D2F427C488900C /* LibraryView.swift in Sources */,

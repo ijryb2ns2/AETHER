@@ -5,6 +5,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @EnvironmentObject private var youtube: YouTubeMusicAccount
+    @EnvironmentObject private var player: FakePlayer
     @State private var showConnectionSheet = false
     @State private var showCreatePlaylist = false
     @State private var newPlaylistTitle = ""
@@ -13,7 +14,7 @@ struct SettingsView: View {
     @State private var editedPlaylistTitle = ""
     var sidebarExpanded = true
     var onToggleSidebar: () -> Void = {}
-
+    var onOpenNowPlaying: () -> Void = {}
 
     var body: some View {
         GeometryReader { geometry in
@@ -221,7 +222,12 @@ struct SettingsView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     ForEach(youtube.videosByPlaylist[playlist.id] ?? []) { video in
-                        Button { youtube.openInYouTubeMusic(video) } label: {
+                        Button {
+                            Task {
+                                await player.playYouTube(video, queue: youtube.videosByPlaylist[playlist.id] ?? [video])
+                                onOpenNowPlaying()
+                            }
+                        } label: {
                             HStack(spacing: 10) {
                                 AsyncImage(url: video.artworkURL) { $0.resizable().scaledToFill() } placeholder: {
                                     RoundedRectangle(cornerRadius: 6).fill(Ink.coal)

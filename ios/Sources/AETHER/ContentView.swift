@@ -58,7 +58,8 @@ struct ContentView: View {
                                 onToggleSidebar: toggleSidebar)
                 } else if selection == .settings {
                     SettingsView(sidebarExpanded: sidebarExpanded,
-                                 onToggleSidebar: toggleSidebar)
+                                 onToggleSidebar: toggleSidebar,
+                                 onOpenNowPlaying: { showNowPlaying = true })
                 } else if selection == .about {
                     LicenseView(sidebarExpanded: sidebarExpanded,
                                 onToggleSidebar: toggleSidebar)

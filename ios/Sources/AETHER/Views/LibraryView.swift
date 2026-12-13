@@ -99,7 +99,9 @@ struct LibraryView: View {
                 Text(message).font(AETHERFont.meta(12)).foregroundStyle(Ink.grey)
             }
             ForEach(youtube.searchResults) { result in
-                Button { youtube.openInYouTubeMusic(result) } label: {
+                Button {
+                    Task { await player.playYouTube(result, queue: youtube.searchResults); onOpenNowPlaying() }
+                } label: {
                     HStack(spacing: 11) {
                         AsyncImage(url: result.artworkURL) { $0.resizable().scaledToFill() } placeholder: {
                             RoundedRectangle(cornerRadius: 7).fill(Ink.coal)

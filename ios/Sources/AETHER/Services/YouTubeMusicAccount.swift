@@ -221,6 +221,19 @@ final class YouTubeMusicAccount: ObservableObject {
         }
     }
 
+    func fetchVideos(for item: YouTubeMusicHomeItem) async -> [YouTubePlaylistVideo] {
+        guard let session = store.load() else {
+            errorMessage = "Sign in to load this YouTube Music collection."
+            return []
+        }
+        do { return try await client.fetchVideos(browseID: item.id, session: session) }
+        catch {
+            errorMessage = error.localizedDescription
+            if client.isUnauthorized(error) { disconnect() }
+            return []
+        }
+    }
+
     func openInYouTubeMusic(_ playlist: YouTubePlaylist) {
         open("https://music.youtube.com/playlist", query: [URLQueryItem(name: "list", value: playlist.id)])
     }
@@ -276,7 +289,11 @@ private final class YouTubeMusicClient {
     }
 
     func fetchVideos(playlistID: String, session: YouTubeMusicWebSession) async throws -> [YouTubePlaylistVideo] {
-        var data = try await browse(browseID: "VL\(playlistID)", session: session)
+        try await fetchVideos(browseID: "VL\(playlistID)", session: session)
+    }
+
+    func fetchVideos(browseID: String, session: YouTubeMusicWebSession) async throws -> [YouTubePlaylistVideo] {
+        var data = try await browse(browseID: browseID, session: session)
         var all: [YouTubePlaylistVideo] = []
         var pages = 0
         while pages < 20 {

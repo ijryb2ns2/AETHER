@@ -76,7 +76,7 @@ struct HomeView: View {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(alignment: .top, spacing: 14) {
                                 ForEach(shelf.items) { item in
-                                    Button { youtube.openInYouTubeMusic(item) } label: {
+                                    Button { Task { await play(item, from: shelf) } } label: {
                                         VStack(alignment: .leading, spacing: 7) {
                                             AsyncImage(url: item.artworkURL) { image in
                                                 image.resizable().scaledToFill()
@@ -98,6 +98,22 @@ struct HomeView: View {
                     }
                 }
             }
+        }
+    }
+
+    private func play(_ item: YouTubeMusicHomeItem, from shelf: YouTubeMusicHomeShelf) async {
+        let queue = shelf.items.filter { $0.kind == .video }.map {
+            YouTubePlaylistVideo(id: $0.id, title: $0.title, channelTitle: $0.subtitle, artworkURL: $0.artworkURL)
+        }
+        if item.kind == .video {
+            let selected = YouTubePlaylistVideo(id: item.id, title: item.title, channelTitle: item.subtitle, artworkURL: item.artworkURL)
+            await player.playYouTube(selected, queue: queue)
+            onOpenNowPlaying()
+        } else {
+            let videos = await youtube.fetchVideos(for: item)
+            guard let first = videos.first else { return }
+            await player.playYouTube(first, queue: videos)
+            onOpenNowPlaying()
         }
     }
 
