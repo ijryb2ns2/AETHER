@@ -14,6 +14,7 @@ import UIKit
 
 struct NowPlayingView: View {
     @EnvironmentObject var player: FakePlayer
+    @State private var queueCollapsed = false
     var onClose: () -> Void = {}
 
     var body: some View {
@@ -33,6 +34,7 @@ struct NowPlayingView: View {
             .background(Ink.black)
         }
         .background(Ink.black)
+        .statusBarHidden(true)
     }
 
     // MARK: - Narrow: cover top, controls bottom
@@ -41,7 +43,7 @@ struct NowPlayingView: View {
         let cover = NowPlayingLayout.stackedCoverSize(width: width, height: height)
         return ScrollView {
             VStack(spacing: 16) {
-                header
+                header()
                 coverView(size: CGFloat(cover))
                 titleBlock
                 ClockDial(progress: player.progress) { player.seek(fraction: $0) }
@@ -60,7 +62,8 @@ struct NowPlayingView: View {
     // MARK: - Wide: cover | controls | queue/lyrics
 
     private func columns(width: Double, height: Double) -> some View {
-        let showSideColumn = NowPlayingLayout.showsSideColumn(width: width, height: height)
+        let sidebarAvailable = NowPlayingLayout.showsSideColumn(width: width, height: height)
+        let showSideColumn = sidebarAvailable && !queueCollapsed
         let columnWidth = NowPlayingLayout.columnsMainColumnWidth(
             width: width, sideColumn: showSideColumn
         )
@@ -70,7 +73,7 @@ struct NowPlayingView: View {
         return HStack(alignment: .top, spacing: CGFloat(NowPlayingLayout.columnsGap)) {
             // Album and playback deck use equal widths and equal square footprints.
             VStack(spacing: 16) {
-                header
+                header(showQueueToggle: sidebarAvailable)
                 coverView(size: CGFloat(cover))
                 titleBlock
             }
@@ -103,7 +106,7 @@ struct NowPlayingView: View {
 
     // MARK: - Shared parts
 
-    private var header: some View {
+    private func header(showQueueToggle: Bool = false) -> some View {
         HStack {
             Button(action: onClose) {
                 Image(systemName: "chevron.down")
@@ -114,10 +117,25 @@ struct NowPlayingView: View {
             Spacer()
             Strapline(text: "Now Playing")
             Spacer()
-            Image(systemName: "ellipsis")
-                .foregroundStyle(.white)
-                .padding(10)
-                .glass(cornerRadius: 20)
+            HStack(spacing: 8) {
+                if showQueueToggle {
+                    Button {
+                        withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) {
+                            queueCollapsed.toggle()
+                        }
+                    } label: {
+                        Image(systemName: queueCollapsed ? "sidebar.right" : "sidebar.left")
+                            .foregroundStyle(.white)
+                            .padding(10)
+                            .glass(cornerRadius: 20)
+                    }
+                    .accessibilityLabel(queueCollapsed ? "Show Up Next" : "Hide Up Next")
+                }
+                Image(systemName: "ellipsis")
+                    .foregroundStyle(.white)
+                    .padding(10)
+                    .glass(cornerRadius: 20)
+            }
         }
     }
 

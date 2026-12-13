@@ -7,6 +7,8 @@ import UIKit
 struct HomeView: View {
     @EnvironmentObject var player: FakePlayer
     var onOpenNowPlaying: () -> Void = {}
+    var sidebarExpanded = true
+    var onToggleSidebar: () -> Void = {}
 
     var body: some View {
         GeometryReader { geo in
@@ -14,10 +16,14 @@ struct HomeView: View {
                 StatuePrint(asset: "statue-hera")
                 ScrollView {
                     VStack(alignment: .leading, spacing: 28) {
-                        Text("Listen")
-                            .font(AETHERFont.monument(64))
-                            .foregroundStyle(.white)
-                            .padding(.top, 24)
+                        HStack(alignment: .center) {
+                            Text("Listen")
+                                .font(AETHERFont.monument(64))
+                                .foregroundStyle(.white)
+                            Spacer()
+                            SidebarToggleButton(expanded: sidebarExpanded, action: onToggleSidebar)
+                        }
+                        .padding(.top, 24)
                         Strapline(text: "A music sanctuary")
                         section(title: "Quick picks") {
                             ScrollView(.horizontal, showsIndicators: false) {

@@ -7,7 +7,9 @@ was modified.
 - **Stage:** Phase 2a + 2b — hardcoded fake songs/images drive the UI.
   No YouTube Music, no downloads, no real audio (that is a later phase).
 - **Style:** pure black, one glass, halftone — after `core/designsystem`
-  (`Tokens.kt` / `Type.kt` / `ClockDial` / `DotMorph` ideas).
+  (`Tokens.kt` / `Type.kt` / `ClockDial` / `DotMorph` ideas). The sidebar toggle
+  lives beside the page title (no empty navigation-bar strip); Now Playing hides
+  the status bar; the mini-player has no bright rim.
 - **Layout (2b):** decided by *available size only*
   (`AETHERCore.NowPlayingLayout`), never by device model or a hard
   portrait/landscape flag. Narrow → cover top / controls bottom;
@@ -49,9 +51,9 @@ xcodebuild -project AETHER-iOS.xcodeproj -scheme AETHER-iOS \
 ## iPad acceptance checklist (2b)
 
 1. **Portrait full-screen** — cover on top, dial + controls below, no clipping.
-2. **Landscape full-screen** — album art and playback deck have equal square size and aligned top/bottom edges. Queue/lyrics remains a sidebar only at widths ≥ 1100pt; medium-width windows use two roomy columns.
+2. **Landscape full-screen** — album art and playback deck have equal square size and aligned top/bottom edges. Tap the sidebar icon in the player header to collapse/restore Up Next; the two main squares expand when it is hidden. Queue/lyrics remains available as a sidebar only at widths ≥ 1100pt; medium-width windows use two roomy columns.
 3. **Split-view 1/2 and 2/3** (drag the divider) — stays stacked, no overflow.
-4. **Slide Over / multitasking widths** — grid columns adapt (1→4 by width).
+4. **Slide Over / multitasking widths** — grid columns adapt (1→4 by width); the title-row sidebar control toggles the NavigationSplitView sidebar.
 5. Rotate the iPad — layout follows *size*, so a narrow landscape window
    correctly stays stacked instead of clipping into columns.
 

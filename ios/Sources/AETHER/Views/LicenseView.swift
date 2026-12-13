@@ -7,13 +7,20 @@
 import SwiftUI
 
 struct LicenseView: View {
+    var sidebarExpanded = true
+    var onToggleSidebar: () -> Void = {}
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("About AETHER")
-                    .font(AETHERFont.monument(48))
-                    .foregroundStyle(.white)
-                    .padding(.top, 24)
+                HStack(alignment: .center) {
+                    Text("About AETHER")
+                        .font(AETHERFont.monument(48))
+                        .foregroundStyle(.white)
+                    Spacer()
+                    SidebarToggleButton(expanded: sidebarExpanded, action: onToggleSidebar)
+                }
+                .padding(.top, 24)
                 Strapline(text: "iOS fake-data stage — no audio yet")
                 Text("AETHER is free software under the GNU General Public License v3.0. " +
                      "This iOS port is a derivative work and is distributed under the same " +

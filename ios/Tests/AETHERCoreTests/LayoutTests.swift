@@ -53,6 +53,13 @@ final class LayoutTests: XCTestCase {
         XCTAssertEqual(square, column - 16, accuracy: 0.001)
         XCTAssertGreaterThan(square, 400)
     }
+    func testQueueSidebarThresholdAndCollapseSpace() {
+        XCTAssertTrue(NowPlayingLayout.showsSideColumn(width: 1180, height: 820))
+        XCTAssertFalse(NowPlayingLayout.showsSideColumn(width: 1024, height: 768))
+        let withQueue = NowPlayingLayout.columnsMainColumnWidth(width: 1180, sideColumn: true)
+        let collapsed = NowPlayingLayout.columnsMainColumnWidth(width: 1180, sideColumn: false)
+        XCTAssertGreaterThan(collapsed, withQueue)
+    }
     func testGridColumns() {
         XCTAssertEqual(GridLayout.columns(width: 400), 1)
         XCTAssertEqual(GridLayout.columns(width: 600), 2)

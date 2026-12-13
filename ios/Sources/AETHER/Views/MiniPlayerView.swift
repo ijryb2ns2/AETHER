@@ -1,5 +1,6 @@
 // MiniPlayerView.swift — AETHER (iOS)
-// Bottom glass pill. Tap opens Now Playing. GPL-3.0 — AETHER.
+// Bottom control strip with no bright glass outline; tap metadata to open Now Playing.
+// GPL-3.0 — AETHER.
 
 import SwiftUI
 import UIKit
@@ -9,42 +10,49 @@ struct MiniPlayerView: View {
     var onTap: () -> Void = {}
 
     var body: some View {
-        Button(action: onTap) {
-            HStack(spacing: 12) {
-                cover
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(player.currentTrack.title.uppercased())
-                        .font(AETHERFont.titleSmall(11))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                    Text(player.currentTrack.artistLine)
-                        .font(AETHERFont.meta(11))
-                        .foregroundStyle(Ink.grey)
-                        .lineLimit(1)
+        HStack(spacing: 12) {
+            Button(action: onTap) {
+                HStack(spacing: 12) {
+                    cover
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(player.currentTrack.title.uppercased())
+                            .font(AETHERFont.titleSmall(11))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                        Text(player.currentTrack.artistLine)
+                            .font(AETHERFont.meta(11))
+                            .foregroundStyle(Ink.grey)
+                            .lineLimit(1)
+                    }
                 }
-                Spacer()
-                Button { player.previous() } label: {
-                    Image(systemName: "backward.fill").foregroundStyle(.white)
-                }
-                .buttonStyle(.plain)
-                Button { player.toggle() } label: {
-                    Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.title2)
-                        .foregroundStyle(.white)
-                }
-                .buttonStyle(.plain)
-                Button { player.next() } label: {
-                    Image(systemName: "forward.fill").foregroundStyle(.white)
-                }
-                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .glass(cornerRadius: 28)
+            .buttonStyle(.plain)
+            playbackButton("backward.fill", label: "Previous track") { player.previous() }
+            playbackButton(player.isPlaying ? "pause.fill" : "play.fill",
+                           label: player.isPlaying ? "Pause" : "Play") { player.toggle() }
+            playbackButton("forward.fill", label: "Next track") { player.next() }
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 10)
+        // Use a subtle black tint without a colored glass rim, so the strip
+        // blends into artwork instead of looking like a separate grey card.
+        .background(Ink.black.opacity(0.58), in: Capsule())
         .padding(.horizontal, Ink.edgePadding)
         .padding(.bottom, 12)
+    }
+
+    private func playbackButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.title2)
+                .foregroundStyle(.white)
+                .frame(width: 32, height: 40)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 
     private var cover: some View {

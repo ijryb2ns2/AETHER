@@ -26,9 +26,17 @@ struct ContentView: View {
     @EnvironmentObject var player: FakePlayer
     @State private var selection: RootTab? = .listen
     @State private var showNowPlaying = false
+    @State private var columnVisibility: NavigationSplitViewVisibility = .all
+
+    private var sidebarExpanded: Bool { columnVisibility == .all }
+    private func toggleSidebar() {
+        withAnimation(.snappy(duration: 0.28)) {
+            columnVisibility = sidebarExpanded ? .detailOnly : .all
+        }
+    }
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
             List(RootTab.allCases, id: \.self, selection: $selection) { tab in
                 Label(tab.title, systemImage: tab.icon)
                     .tag(tab)
@@ -37,15 +45,20 @@ struct ContentView: View {
             .scrollContentBackground(.hidden)
             .background(Ink.black)
             .foregroundStyle(.white)
-            .navigationTitle("AETHER")
+            .toolbar(.hidden, for: .navigationBar)
         } detail: {
             ZStack {
                 if selection == .library {
-                    LibraryView(onOpenNowPlaying: { showNowPlaying = true })
+                    LibraryView(onOpenNowPlaying: { showNowPlaying = true },
+                                sidebarExpanded: sidebarExpanded,
+                                onToggleSidebar: toggleSidebar)
                 } else if selection == .about {
-                    LicenseView()
+                    LicenseView(sidebarExpanded: sidebarExpanded,
+                                onToggleSidebar: toggleSidebar)
                 } else {
-                    HomeView(onOpenNowPlaying: { showNowPlaying = true })
+                    HomeView(onOpenNowPlaying: { showNowPlaying = true },
+                             sidebarExpanded: sidebarExpanded,
+                             onToggleSidebar: toggleSidebar)
                 }
                 VStack {
                     Spacer()
@@ -53,11 +66,32 @@ struct ContentView: View {
                 }
             }
             .background(Ink.black)
+            .toolbar(.hidden, for: .navigationBar)
         }
         .tint(.white)
         .fullScreenCover(isPresented: $showNowPlaying) {
             NowPlayingView(onClose: { showNowPlaying = false })
                 .environmentObject(player)
+                .statusBarHidden(true)
         }
+    }
+}
+
+/// An in-content sidebar control, so NavigationSplitView does not reserve a
+/// separate empty navigation-bar strip above the listening/library screen.
+struct SidebarToggleButton: View {
+    let expanded: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: expanded ? "sidebar.left" : "sidebar.right")
+                .font(.system(size: 19, weight: .regular))
+                .foregroundStyle(.white)
+                .frame(width: 42, height: 42)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(expanded ? "Collapse sidebar" : "Expand sidebar")
     }
 }
