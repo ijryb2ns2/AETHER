@@ -168,24 +168,28 @@ final class FakePlayer: ObservableObject {
 
     private func configureAudioSession() throws {
         let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playback, mode: .music, options: [.allowAirPlay, .allowBluetoothA2DP])
+        try session.setCategory(.playback, mode: .default, options: [.allowAirPlay, .allowBluetoothA2DP])
         try session.setActive(true)
     }
 
     private func attachPlaybackObservers(to player: AVPlayer, item: AVPlayerItem) {
         let interval = CMTime(seconds: 0.25, preferredTimescale: 600)
         timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
-            guard let self else { return }
-            let ms = CMTimeGetSeconds(time) * 1000
-            if ms.isFinite { self.state.positionMs = Int64(max(0, ms)) }
-            let duration = CMTimeGetSeconds(item.duration)
-            if duration.isFinite && duration > 0 { self.state.durationMsForProgress = Int64(duration * 1000) }
-            self.objectWillChange.send()
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let ms = CMTimeGetSeconds(time) * 1000
+                if ms.isFinite { self.state.positionMs = Int64(max(0, ms)) }
+                let duration = CMTimeGetSeconds(item.duration)
+                if duration.isFinite && duration > 0 { self.state.durationMsForProgress = Int64(duration * 1000) }
+                self.objectWillChange.send()
+            }
         }
         endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
-            guard let self else { return }
-            if self.state.repeatMode == .one { self.seek(toMs: 0); self.audioPlayer?.play() }
-            else { self.next() }
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if self.state.repeatMode == .one { self.seek(toMs: 0); self.audioPlayer?.play() }
+                else { self.next() }
+            }
         }
     }
 
@@ -229,13 +233,15 @@ final class FakePlayer: ObservableObject {
     private func startTimer() {
         stopTimer()
         timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
-            guard let self else { return }
-            let ended = self.state.tick(dtMs: 250, durationMs: self.currentTrack.durationMs)
-            if ended {
-                if self.state.repeatMode == .one { self.state.status = .playing }
-                else { self.next() }
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let ended = self.state.tick(dtMs: 250, durationMs: self.currentTrack.durationMs)
+                if ended {
+                    if self.state.repeatMode == .one { self.state.status = .playing }
+                    else { self.next() }
+                }
+                self.objectWillChange.send()
             }
-            self.objectWillChange.send()
         }
     }
     private func stopTimer() { timer?.invalidate(); timer = nil }
