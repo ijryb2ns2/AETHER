@@ -69,6 +69,9 @@ struct ContentView: View {
             .toolbar(.hidden, for: .navigationBar)
         }
         .tint(.white)
+        // Hide the iPad status strip and let the black/halftone canvas reach the top edge.
+        .statusBarHidden(true)
+        .ignoresSafeArea(.container, edges: .top)
         .fullScreenCover(isPresented: $showNowPlaying) {
             NowPlayingView(onClose: { showNowPlaying = false })
                 .environmentObject(player)

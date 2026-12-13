@@ -21,7 +21,10 @@ struct HomeView: View {
                                 .font(AETHERFont.monument(64))
                                 .foregroundStyle(.white)
                             Spacer()
-                            SidebarToggleButton(expanded: sidebarExpanded, action: onToggleSidebar)
+                            VStack(alignment: .trailing, spacing: 2) {
+                                SidebarToggleButton(expanded: sidebarExpanded, action: onToggleSidebar)
+                                ElegantClock()
+                            }
                         }
                         .padding(.top, 24)
                         Strapline(text: "A music sanctuary")
