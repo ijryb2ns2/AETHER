@@ -18,6 +18,11 @@ final class FakePlayer: ObservableObject {
     private var audioPlayer: AVPlayer?
     private var timeObserver: Any?
     private var endObserver: NSObjectProtocol?
+    private var interruptionObserver: NSObjectProtocol?
+    private var itemStatusObservation: NSKeyValueObservation?
+    private var timeControlObservation: NSKeyValueObservation?
+    private var artworkTask: Task<Void, Never>?
+    private var artworkLoadedFor: String?
     private var youtubeQueue: [YouTubePlaylistVideo] = []
     private var youtubeIndex = 0
     private var activeYouTubeID: String?
@@ -30,6 +35,7 @@ final class FakePlayer: ObservableObject {
             id: .of(source: "fake", key: "empty"), title: "Nothing", artists: [])
         state.durationMsForProgress = currentTrack.durationMs
         configureRemoteCommands()
+        configureAudioSessionNotifications()
     }
 
     var isPlaying: Bool { state.status == .playing }
@@ -201,6 +207,29 @@ final class FakePlayer: ObservableObject {
     }
 
     private func attachPlaybackObservers(to player: AVPlayer, item: AVPlayerItem) {
+        itemStatusObservation = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if item.status == .failed {
+                    self.playbackError = item.error?.localizedDescription ?? "The audio stream could not be decoded."
+                    self.state.status = .error
+                    self.updateNowPlayingInfo()
+                }
+            }
+        }
+        timeControlObservation = player.observe(\.timeControlStatus, options: [.new]) { [weak self] player, _ in
+            Task { @MainActor [weak self] in
+                guard let self, self.activeYouTubeID != nil else { return }
+                switch player.timeControlStatus {
+                case .playing: self.state.status = .playing
+                case .waitingToPlayAtSpecifiedRate: self.state.status = .buffering
+                case .paused:
+                    if self.state.status != .ended && self.state.status != .error { self.state.status = .paused }
+                @unknown default: break
+                }
+                self.objectWillChange.send()
+            }
+        }
         let interval = CMTime(seconds: 0.25, preferredTimescale: 600)
         timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
             Task { @MainActor [weak self] in
@@ -217,6 +246,33 @@ final class FakePlayer: ObservableObject {
                 guard let self else { return }
                 if self.state.repeatMode == .one { self.seek(toMs: 0); self.audioPlayer?.play() }
                 else { self.next() }
+            }
+        }
+    }
+
+    private func configureAudioSessionNotifications() {
+        interruptionObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification, object: AVAudioSession.sharedInstance(), queue: .main
+        ) { [weak self] notification in
+            Task { @MainActor [weak self] in
+                guard let self,
+                      let rawType = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                      let type = AVAudioSession.InterruptionType(rawValue: rawType) else { return }
+                switch type {
+                case .began:
+                    self.audioPlayer?.pause()
+                    if self.isPlaying { self.state.pause() }
+                case .ended:
+                    let rawOptions = notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+                    if AVAudioSession.InterruptionOptions(rawValue: rawOptions).contains(.shouldResume),
+                       self.activeYouTubeID != nil {
+                        self.audioPlayer?.play()
+                        self.state.status = .playing
+                    }
+                @unknown default: break
+                }
+                self.updateNowPlayingInfo()
+                self.objectWillChange.send()
             }
         }
     }
@@ -246,6 +302,23 @@ final class FakePlayer: ObservableObject {
         ]
         if let duration = state.durationMsForProgress { info[MPMediaItemPropertyPlaybackDuration] = Double(duration) / 1000 }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        loadNowPlayingArtworkIfNeeded()
+    }
+
+    private func loadNowPlayingArtworkIfNeeded() {
+        guard artworkLoadedFor != currentTrack.id.value,
+              let raw = currentTrack.artwork.url(px: 400),
+              let url = URL(string: raw), url.scheme == "https" else { return }
+        artworkLoadedFor = currentTrack.id.value
+        artworkTask?.cancel()
+        artworkTask = Task { [weak self] in
+            guard let (data, _) = try? await URLSession.shared.data(from: url),
+                  let image = UIImage(data: data), !Task.isCancelled else { return }
+            guard let self, self.currentTrack.id.value == self.artworkLoadedFor else { return }
+            var info = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
+            info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+            MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        }
     }
 
     private func clearAudioPlayer() {
@@ -254,6 +327,11 @@ final class FakePlayer: ObservableObject {
         timeObserver = nil
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
         endObserver = nil
+        itemStatusObservation = nil
+        timeControlObservation = nil
+        artworkTask?.cancel()
+        artworkTask = nil
+        artworkLoadedFor = nil
         audioPlayer?.pause()
         audioPlayer = nil
     }
@@ -277,5 +355,6 @@ final class FakePlayer: ObservableObject {
         timer?.invalidate()
         if let timeObserver, let audioPlayer { audioPlayer.removeTimeObserver(timeObserver) }
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
+        if let interruptionObserver { NotificationCenter.default.removeObserver(interruptionObserver) }
     }
 }
