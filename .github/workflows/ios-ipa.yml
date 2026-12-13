@@ -81,10 +81,11 @@ jobs:
           rm -rf build/Payload build/AETHER-iOS.ipa
           mkdir -p build/Payload
           cp -R "$APP" build/Payload/
-          cd build && zip -r AETHER-iOS.ipa Payload > /dev/null
-          ls -lh build/AETHER-iOS.ipa
+          cd build
+          zip -r AETHER-iOS.ipa Payload > /dev/null
+          ls -lh AETHER-iOS.ipa
           echo "--- IPA contents ---"
-          unzip -l build/AETHER-iOS.ipa | head -n 30
+          unzip -l AETHER-iOS.ipa | head -n 30
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
