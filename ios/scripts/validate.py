@@ -26,6 +26,11 @@ def check(name, ok, detail=""):
 # 1+2 pbxproj references
 pbx_path = os.path.join(ROOT, "AETHER-iOS.xcodeproj", "project.pbxproj")
 pbx = open(pbx_path).read()
+object_ids = re.findall(r'^\s*([A-F0-9]{24}) /\* .*? \*/ = \{', pbx, flags=re.M)
+check("pbxproj object IDs are unique", len(object_ids) == len(set(object_ids)),
+      f"objects={len(object_ids)} unique={len(set(object_ids))}")
+check("pbxproj objects dictionary terminates before rootObject",
+      re.search(r"/\* End XCConfigurationList section \*/\s*\};\s*rootObject = [A-F0-9]{24}", pbx) is not None)
 refs = re.findall(r'/\* (\S+\.swift) \*/ = \{isa = PBXFileReference', pbx)
 print(f"pbxproj: {len(refs)} Swift file references")
 on_disk = []
