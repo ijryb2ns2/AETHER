@@ -58,8 +58,8 @@ xcodebuild -project AETHER-iOS.xcodeproj -scheme AETHER-iOS \
    correctly stays stacked instead of clipping into columns.
 
 Layout rules (`Sources/AETHERCore/Layout.swift`):
-- `columns` iff `width >= 700 && width > height && height >= 500`.
-- Queue/lyrics sidebar iff columns mode and `width >= 1100`; otherwise album and playback deck get equal-width columns. The portrait artwork grows into the unused lower space, while the controls stay on the black canvas with no contrasting grey panel or button fills.
+- `columns` iff `width >= 700 && width > height && height >= 600`.
+- Queue/lyrics sidebar iff columns mode and `width >= 1100`; otherwise album and playback deck get equal-width columns. The portrait artwork grows into the unused lower space; playback controls and Lyrics/Video/Cast/Keep sit lower, with the secondary-action row near the artwork's bottom edge. Controls stay on the black canvas with no contrasting grey panel or button fills.
 
 ## Build an unsigned IPA on GitHub, then install with Sideloadly
 

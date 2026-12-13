@@ -82,15 +82,16 @@ struct NowPlayingView: View {
             }
             .frame(width: CGFloat(columnWidth))
 
-            VStack(spacing: 24) {
-                Spacer(minLength: 0)
+            VStack(spacing: 0) {
                 ClockDial(progress: player.progress) { player.seek(fraction: $0) }
                     .frame(height: CGFloat(min(artworkWidth * 0.62, 360)))
                     .frame(maxWidth: .infinity)
                 timeRow
+                    .padding(.top, 12)
+                Spacer(minLength: 24)
                 controls(compact: columnWidth < 440)
+                    .padding(.bottom, 12)
                 Strapline(text: "Fake data — no audio yet")
-                Spacer(minLength: 0)
             }
             // No separate glass card: the dial and transport controls float on
             // the same black canvas instead of a mismatched grey rectangle.

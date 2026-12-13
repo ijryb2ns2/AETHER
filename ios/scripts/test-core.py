@@ -19,7 +19,7 @@ def check(name, cond, detail=""):
 
 # --- Layout (mirrors Layout.swift) ---
 def mode(w, h):
-    return "columns" if (w >= 700 and w > h and h >= 500) else "stacked"
+    return "columns" if (w >= 700 and w > h and h >= 600) else "stacked"
 
 check("portrait iPad 820x1180 = stacked", mode(820, 1180) == "stacked")
 check("landscape iPad 1180x820 = columns", mode(1180, 820) == "columns")
@@ -27,6 +27,7 @@ check("split 1/2 590x820 = stacked", mode(590, 820) == "stacked")
 check("split 2/3 787x820 = stacked (width<height)", mode(787, 820) == "stacked")
 check("large portrait 1024x1366 = stacked", mode(1024, 1366) == "stacked")
 check("wide but short 1200x400 = stacked", mode(1200, 400) == "stacked")
+check("wide compact 1000x550 = stacked for control fit", mode(1000, 550) == "stacked")
 
 def shows_side(w, h):
     return mode(w, h) == "columns" and w >= 1100

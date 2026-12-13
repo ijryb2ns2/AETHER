@@ -29,6 +29,7 @@ final class LayoutTests: XCTestCase {
     }
     func testNarrowHeightStacksEvenIfWide() {
         XCTAssertEqual(NowPlayingLayout.mode(width: 1200, height: 400), .stacked)
+        XCTAssertEqual(NowPlayingLayout.mode(width: 1000, height: 550), .stacked)
     }
     func testCoverSizesArePositiveAndFit() {
         let s = NowPlayingLayout.stackedCoverSize(width: 820, height: 1180)

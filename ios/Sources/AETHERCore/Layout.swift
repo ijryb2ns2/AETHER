@@ -17,9 +17,9 @@ public enum NowPlayingLayout {
     /// orientation flag): iPad landscape full-screen (1180x820) qualifies;
     /// iPad portrait (820x1180, 1024x1366) does not because width < height;
     /// split-view 1/2 and 2/3 in landscape (590x820, 787x820) also do not,
-    /// so they stay stacked instead of clipping. Height >= 500 is a final guard.
+    /// so they stay stacked instead of clipping. Height >= 600 is a final guard.
     public static let columnsMinWidth: Double = 700
-    public static let columnsMinHeight: Double = 500
+    public static let columnsMinHeight: Double = 600
 
     public static func mode(width: Double, height: Double) -> NowPlayingLayoutMode {
         (width >= columnsMinWidth && width > height && height >= columnsMinHeight) ? .columns : .stacked
