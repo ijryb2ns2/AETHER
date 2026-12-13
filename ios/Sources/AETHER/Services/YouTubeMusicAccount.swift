@@ -307,7 +307,7 @@ private final class YouTubeOAuthSession: NSObject, ASWebAuthenticationPresentati
             if !auth.start() {
                 self.session = nil
                 self.window = nil
-                continuation.resume(throwing: ASWebAuthenticationSessionError.canceledLogin)
+                continuation.resume(throwing: NSError(domain: "AETHER.YouTubeOAuth", code: 2))
             }
         }
     }
