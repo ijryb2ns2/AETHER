@@ -34,16 +34,20 @@ def shows_side(w, h):
 def main_column(w, side):
     return max(0, (w - 40 - 2*24 - (280 if side else 0)) / 2)
 
-def cover_size(w, h, side=None):
-    side = shows_side(w, h) if side is None else side
-    return max(120, min(main_column(w, side) - 16, h - 200))
+def art_width(w, side):
+    return max(120, main_column(w, side) - 16)
+
+def art_height(w, h, side):
+    return min(art_width(w, side) * 1.5, max(120, h - 220))
 
 check("wide landscape 1180x820 keeps queue sidebar", shows_side(1180, 820))
 check("medium landscape 1024x768 hides queue sidebar", not shows_side(1024, 768))
 wide_col = main_column(1180, True)
-check("wide album and control panel square match", abs(cover_size(1180, 820) - (wide_col - 16)) < 0.01)
+check("wide portrait artwork uses free vertical space", art_height(1180, 820, True) > art_width(1180, True))
+check("wide art stays inside available height", art_height(1180, 820, True) <= 820 - 220)
 medium_col = main_column(1024, False)
-check("medium landscape gets wider equal main columns", abs(cover_size(1024, 768) - (medium_col - 16)) < 0.01)
+check("medium landscape gets larger portrait artwork", art_height(1024, 768, False) > art_width(1024, False))
+check("medium art stays inside available height", art_height(1024, 768, False) <= 768 - 220)
 
 def grid_cols(w):
     return 4 if w >= 1200 else 3 if w >= 900 else 2 if w >= 500 else 1

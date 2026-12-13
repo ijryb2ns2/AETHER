@@ -51,11 +51,16 @@ public enum NowPlayingLayout {
         return max(0, (width - 40 - 2 * columnsGap - side) / 2)
     }
 
-    /// Square album/control panel edge, capped by available height.
-    public static func columnsCoverSize(width: Double, height: Double, sideColumn: Bool? = nil) -> Double {
-        let hasSide = sideColumn ?? showsSideColumn(width: width, height: height)
-        let column = columnsMainColumnWidth(width: width, sideColumn: hasSide)
-        return max(120, min(column - 16, height - 200))
+    /// Album art uses its source 2:3 portrait aspect instead of being cropped to
+    /// a square, using the landscape window's otherwise-empty lower space.
+    public static func columnsArtworkWidth(width: Double, sideColumn: Bool) -> Double {
+        max(120, columnsMainColumnWidth(width: width, sideColumn: sideColumn) - 16)
+    }
+
+    public static func columnsArtworkHeight(width: Double, height: Double, sideColumn: Bool) -> Double {
+        let artWidth = columnsArtworkWidth(width: width, sideColumn: sideColumn)
+        let availableHeight = max(120, height - 220)
+        return min(artWidth * 1.5, availableHeight)
     }
 }
 
