@@ -50,18 +50,20 @@ struct LibraryView: View {
                             }
                         }
 
-                        if visibleTracks.isEmpty {
-                            ContentUnavailableView(
-                                favoritesOnly ? "No favorites yet" : "No results",
-                                systemImage: favoritesOnly ? "heart" : "magnifyingglass",
-                                description: Text(favoritesOnly ? "Tap a heart beside a song to save it here." : "Try another title, artist, or album.")
-                            )
-                            .foregroundStyle(Ink.grey)
-                            .frame(maxWidth: .infinity, minHeight: 220)
-                        } else {
-                            LazyVGrid(columns: gridColumns(width: geo.size.width), spacing: 8) {
-                                ForEach(visibleTracks) { track in
-                                    trackRow(track)
+                        Group {
+                            if visibleTracks.isEmpty {
+                                ContentUnavailableView(
+                                    favoritesOnly ? "No favorites yet" : "No results",
+                                    systemImage: favoritesOnly ? "heart" : "magnifyingglass",
+                                    description: Text(favoritesOnly ? "Tap a heart beside a song to save it here." : "Try another title, artist, or album.")
+                                )
+                                .foregroundStyle(Ink.grey)
+                                .frame(maxWidth: .infinity, minHeight: 220)
+                            } else {
+                                LazyVGrid(columns: gridColumns(width: geo.size.width), spacing: 8) {
+                                    ForEach(visibleTracks) { track in
+                                        trackRow(track)
+                                    }
                                 }
                             }
                         }
