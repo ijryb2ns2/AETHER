@@ -48,7 +48,7 @@ struct NowPlayingView: View {
                     .frame(height: 180)
                     .padding(.horizontal, 24)
                 timeRow
-                controls
+                controls()
                 Strapline(text: "Fake data — no audio yet")
                     .padding(.top, 8)
             }
@@ -60,24 +60,42 @@ struct NowPlayingView: View {
     // MARK: - Wide: cover | controls | queue/lyrics
 
     private func columns(width: Double, height: Double) -> some View {
-        let cover = NowPlayingLayout.columnsCoverSize(width: width, height: height)
-        return HStack(alignment: .top, spacing: 32) {
+        let showSideColumn = NowPlayingLayout.showsSideColumn(width: width, height: height)
+        let columnWidth = NowPlayingLayout.columnsMainColumnWidth(
+            width: width, sideColumn: showSideColumn
+        )
+        let cover = NowPlayingLayout.columnsCoverSize(
+            width: width, height: height, sideColumn: showSideColumn
+        )
+        return HStack(alignment: .top, spacing: CGFloat(NowPlayingLayout.columnsGap)) {
+            // Album and playback deck use equal widths and equal square footprints.
             VStack(spacing: 16) {
                 header
                 coverView(size: CGFloat(cover))
                 titleBlock
             }
-            .frame(width: CGFloat(cover) + 8)
+            .frame(width: CGFloat(columnWidth))
+
             VStack(spacing: 12) {
                 ClockDial(progress: player.progress) { player.seek(fraction: $0) }
-                    .frame(height: 220)
+                    .frame(height: CGFloat(min(cover * 0.44, 320)))
+                    .frame(maxWidth: .infinity)
                 timeRow
-                controls
+                controls(compact: columnWidth < 440)
+                Spacer(minLength: 0)
                 Strapline(text: "Fake data — no audio yet")
             }
-            .frame(maxWidth: .infinity)
-            sideColumn
-                .frame(width: 300)
+            .padding(16)
+            .frame(width: CGFloat(cover), height: CGFloat(cover))
+            .glass(cornerRadius: 28)
+            .frame(width: CGFloat(columnWidth), height: CGFloat(cover), alignment: .center)
+            // The album's header sits above its square art; offset the deck by
+            // that header's height so both square panels align top and bottom.
+            .padding(.top, 60)
+
+            if showSideColumn {
+                sideColumn.frame(width: CGFloat(NowPlayingLayout.sideColumnWidth))
+            }
         }
         .padding(.horizontal, Ink.edgePadding)
         .padding(.vertical, 16)
@@ -148,9 +166,9 @@ struct NowPlayingView: View {
         .padding(.horizontal, 4)
     }
 
-    private var controls: some View {
+    private func controls(compact: Bool = false) -> some View {
         VStack(spacing: 14) {
-            HStack(spacing: 36) {
+            HStack(spacing: compact ? 20 : 36) {
                 Button { player.toggleShuffle() } label: {
                     Image(systemName: "shuffle")
                         .foregroundStyle(player.state.shuffle ? Ink.signal : Ink.grey)
@@ -171,17 +189,16 @@ struct NowPlayingView: View {
                         .foregroundStyle(player.state.repeatMode == .off ? Ink.grey : Ink.signal)
                 }
             }
-            HStack(spacing: 24) {
+            HStack(spacing: compact ? 10 : 24) {
                 Label("Lyrics", systemImage: "text.quote")
                 Label("Video", systemImage: "play.rectangle")
                 Label("Cast", systemImage: "tv")
                 Label("Keep", systemImage: "arrow.down.circle")
             }
-            .font(AETHERFont.label(9))
+            .font(AETHERFont.label(compact ? 8 : 9))
             .foregroundStyle(Ink.grey)
         }
         .padding(.vertical, 12)
-        .glass(cornerRadius: 28)
     }
 
     private var sideColumn: some View {

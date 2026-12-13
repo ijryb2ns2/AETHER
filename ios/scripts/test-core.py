@@ -28,6 +28,23 @@ check("split 2/3 787x820 = stacked (width<height)", mode(787, 820) == "stacked")
 check("large portrait 1024x1366 = stacked", mode(1024, 1366) == "stacked")
 check("wide but short 1200x400 = stacked", mode(1200, 400) == "stacked")
 
+def shows_side(w, h):
+    return mode(w, h) == "columns" and w >= 1100
+
+def main_column(w, side):
+    return max(0, (w - 40 - 2*24 - (280 if side else 0)) / 2)
+
+def cover_size(w, h, side=None):
+    side = shows_side(w, h) if side is None else side
+    return max(120, min(main_column(w, side) - 16, h - 200))
+
+check("wide landscape 1180x820 keeps queue sidebar", shows_side(1180, 820))
+check("medium landscape 1024x768 hides queue sidebar", not shows_side(1024, 768))
+wide_col = main_column(1180, True)
+check("wide album and control panel square match", abs(cover_size(1180, 820) - (wide_col - 16)) < 0.01)
+medium_col = main_column(1024, False)
+check("medium landscape gets wider equal main columns", abs(cover_size(1024, 768) - (medium_col - 16)) < 0.01)
+
 def grid_cols(w):
     return 4 if w >= 1200 else 3 if w >= 900 else 2 if w >= 500 else 1
 check("grid 400->1, 600->2, 1000->3, 1366->4",

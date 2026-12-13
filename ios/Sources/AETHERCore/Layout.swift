@@ -33,15 +33,29 @@ public enum NowPlayingLayout {
         return max(120, min(byWidth, byHeight))
     }
 
-    /// Cover edge length for the columns layout: fits the left column.
-    public static func columnsCoverSize(width: Double, height: Double) -> Double {
-        let column = width * 0.38
-        return max(160, min(column - 40, height - 120))
+    /// Keep a queue/lyrics sidebar only when there is enough width for it without
+    /// squeezing the cover and player controls. Medium landscape windows use two
+    /// equal main columns instead.
+    public static let sideColumnMinWidth: Double = 1100
+    public static let sideColumnWidth: Double = 280
+    public static let columnsGap: Double = 24
+
+    public static func showsSideColumn(width: Double, height: Double) -> Bool {
+        mode(width: width, height: height) == .columns && width >= sideColumnMinWidth
     }
 
-    /// Whether the queue/lyrics column is shown (columns mode only).
-    public static func showsSideColumn(width: Double, height: Double) -> Bool {
-        mode(width: width, height: height) == .columns
+    /// Equal widths for album art and playback controls, calculated from the
+    /// actual available width (not the device model).
+    public static func columnsMainColumnWidth(width: Double, sideColumn: Bool) -> Double {
+        let side = sideColumn ? sideColumnWidth : 0
+        return max(0, (width - 40 - 2 * columnsGap - side) / 2)
+    }
+
+    /// Square album/control panel edge, capped by available height.
+    public static func columnsCoverSize(width: Double, height: Double, sideColumn: Bool? = nil) -> Double {
+        let hasSide = sideColumn ?? showsSideColumn(width: width, height: height)
+        let column = columnsMainColumnWidth(width: width, sideColumn: hasSide)
+        return max(120, min(column - 16, height - 200))
     }
 }
 

@@ -11,7 +11,7 @@ was modified.
 - **Layout (2b):** decided by *available size only*
   (`AETHERCore.NowPlayingLayout`), never by device model or a hard
   portrait/landscape flag. Narrow → cover top / controls bottom;
-  wide-and-landscape-shaped → cover | controls | queue/lyrics.
+  wide-and-landscape-shaped → equal-size cover + playback deck; the queue/lyrics sidebar appears only when width ≥ 1100pt.
   Split-view and multitasking flow through the same rule.
 - **License:** GPL-3.0 (repo root `LICENSE`). See "Licenses" below.
 
@@ -49,14 +49,15 @@ xcodebuild -project AETHER-iOS.xcodeproj -scheme AETHER-iOS \
 ## iPad acceptance checklist (2b)
 
 1. **Portrait full-screen** — cover on top, dial + controls below, no clipping.
-2. **Landscape full-screen** — three columns: cover | dial+controls | Up next/lyrics.
+2. **Landscape full-screen** — album art and playback deck have equal square size and aligned top/bottom edges. Queue/lyrics remains a sidebar only at widths ≥ 1100pt; medium-width windows use two roomy columns.
 3. **Split-view 1/2 and 2/3** (drag the divider) — stays stacked, no overflow.
 4. **Slide Over / multitasking widths** — grid columns adapt (1→4 by width).
 5. Rotate the iPad — layout follows *size*, so a narrow landscape window
    correctly stays stacked instead of clipping into columns.
 
-Layout rule (`Sources/AETHERCore/Layout.swift`):
-columns iff `width >= 700 && width > height && height >= 500`.
+Layout rules (`Sources/AETHERCore/Layout.swift`):
+- `columns` iff `width >= 700 && width > height && height >= 500`.
+- Queue/lyrics sidebar iff columns mode and `width >= 1100`; otherwise album and playback deck get equal-width columns. The deck’s glass panel is the same square size as the album art.
 
 ## Build an unsigned IPA on GitHub, then install with Sideloadly
 

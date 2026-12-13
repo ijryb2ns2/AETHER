@@ -37,6 +37,22 @@ final class LayoutTests: XCTestCase {
         let c = NowPlayingLayout.columnsCoverSize(width: 1180, height: 820)
         XCTAssertGreaterThan(c, 160)
     }
+    func testWideLayoutKeepsAlbumAndPlayerSquareEqual() {
+        let width = 1180.0, height = 820.0
+        XCTAssertTrue(NowPlayingLayout.showsSideColumn(width: width, height: height))
+        let column = NowPlayingLayout.columnsMainColumnWidth(width: width, sideColumn: true)
+        let square = NowPlayingLayout.columnsCoverSize(width: width, height: height)
+        XCTAssertEqual(square, column - 16, accuracy: 0.001)
+        XCTAssertGreaterThan(square, 300)
+    }
+    func testMediumLandscapeHidesSidebarInsteadOfSqueezingPlayer() {
+        let width = 1024.0, height = 768.0
+        XCTAssertFalse(NowPlayingLayout.showsSideColumn(width: width, height: height))
+        let column = NowPlayingLayout.columnsMainColumnWidth(width: width, sideColumn: false)
+        let square = NowPlayingLayout.columnsCoverSize(width: width, height: height)
+        XCTAssertEqual(square, column - 16, accuracy: 0.001)
+        XCTAssertGreaterThan(square, 400)
+    }
     func testGridColumns() {
         XCTAssertEqual(GridLayout.columns(width: 400), 1)
         XCTAssertEqual(GridLayout.columns(width: 600), 2)
