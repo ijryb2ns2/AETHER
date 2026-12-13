@@ -40,11 +40,12 @@ was modified.
 
 The iOS sign-in flow is a constrained WebKit page matching the existing Android
 flow: Google/YouTube HTTPS hosts only, no JavaScript bridge, then the resulting
-YouTube Music session is stored in Keychain. The iOS client requests the same
-WEB_REMIX browse endpoint used by the Android `ytmusic` module and currently
-syncs account playlists plus their visible item metadata. It does not ask for a
+YouTube Music session is stored in Keychain. The current iOS client requests the same
+WEB_REMIX surfaces used by the Android `ytmusic` module for personalized Home shelves, video search,
+account playlists, playlist items, and playlist create/rename/delete/add/remove actions. It does not ask for a
 separate Google OAuth Client ID. This is an internal web-client interface, not a
-public YouTube API/SDK; responses and sign-in behavior can change.
+public YouTube API/SDK; responses and sign-in behavior can change. Catalogue selections still hand off
+to YouTube Music; native iOS stream playback is not implemented yet.
 
 This phase does **not** yet port Android's stream resolver, playback service,
 offline downloads, or background audio. Playlist/video rows hand off to the
@@ -82,10 +83,10 @@ Layout rules (`Sources/AETHERCore/Layout.swift`):
 - `columns` iff `width >= 700 && width > height && height >= 600`.
 - Queue/lyrics sidebar iff columns mode and `width >= 1100`; otherwise album and playback deck get equal-width columns. The portrait artwork grows into the unused lower space; playback controls and Lyrics/Video/Cast/Keep sit lower, with the secondary-action row near the artwork's bottom edge. Controls stay on the black canvas with no contrasting grey panel or button fills.
 
-## Build an unsigned IPA on GitHub, then install with Sideloadly
+## Xcode Archive and unsigned IPA on GitHub
 
-The workflow at `.github/workflows/ios-ipa.yml` builds on a GitHub macOS
-runner without an Apple certificate, and packages an **unsigned** device IPA.
+The workflow at `.github/workflows/ios-ipa.yml` runs an actual Xcode Archive on a GitHub macOS
+runner without an Apple certificate, then packages an **unsigned** device IPA from that archive.
 No Apple credentials are stored in GitHub. Once the workflow is enabled on the
 repository and this branch is pushed:
 

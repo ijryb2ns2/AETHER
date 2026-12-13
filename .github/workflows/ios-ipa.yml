@@ -2,9 +2,9 @@
 #
 # What it does:
 #   1. Runs the AETHERCore SwiftPM tests (`swift test` in ios/).
-#   2. Builds the app for a real device WITHOUT signing
+#   2. Runs a real-device Xcode Archive build WITHOUT signing
 #      (CODE_SIGNING_ALLOWED=NO) — no Apple Developer certificate needed in CI.
-#   3. Packages the .app as Payload/*.app -> AETHER-iOS.ipa (unsigned).
+#   3. Packages the archived .app as Payload/*.app -> AETHER-iOS.ipa (unsigned).
 #   4. Uploads the .ipa as a workflow artifact (download from the Actions run).
 #   5. On a tag `ios-v*`, also creates a GitHub Release with the .ipa attached.
 #
@@ -90,23 +90,22 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-      - name: Build unsigned app for device
+      - name: Archive unsigned app for device
         run: |
           set +e
           xcodebuild -project ios/AETHER-iOS.xcodeproj \
             -scheme AETHER-iOS \
             -configuration Release \
-            -sdk iphoneos \
             -destination 'generic/platform=iOS' \
-            -derivedDataPath build/DerivedData \
+            -archivePath build/AETHER-iOS.xcarchive \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGN_IDENTITY="" \
             DEVELOPMENT_TEAM="" \
-            build 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log"
+            archive 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log"
           build_status=${PIPESTATUS[0]}
           echo "$build_status" > "$RUNNER_TEMP/xcodebuild.exit"
           if [ "$build_status" -ne 0 ]; then
-            echo "--- Last Xcode build output in the GitHub job log ---"
+            echo "--- Last Xcode Archive output in the GitHub job log ---"
             tail -n 45 "$RUNNER_TEMP/xcodebuild.log"
             python3 - "$RUNNER_TEMP/xcodebuild.log" <<'PY'
           import pathlib, sys
@@ -118,13 +117,13 @@ jobs:
           PY
           fi
           if [ "$build_status" -ne 0 ]; then exit "$build_status"; fi
-          echo "--- built products ---"
-          ls -lh build/DerivedData/Build/Products/Release-iphoneos/
+          echo "--- archived products ---"
+          ls -lh build/AETHER-iOS.xcarchive/Products/Applications/
 
       - name: Package unsigned IPA
         run: |
           set -euo pipefail
-          APP="$(find build/DerivedData/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -n 1)"
+          APP="$(find build/AETHER-iOS.xcarchive/Products/Applications -maxdepth 1 -name '*.app' | head -n 1)"
           echo "APP=$APP"
           test -n "$APP"
           rm -rf build/Payload build/AETHER-iOS.ipa
