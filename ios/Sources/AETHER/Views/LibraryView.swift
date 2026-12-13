@@ -117,6 +117,15 @@ struct LibraryView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .contextMenu {
+                    if !youtube.playlists.isEmpty {
+                        Menu("Add to playlist") {
+                            ForEach(youtube.playlists) { playlist in
+                                Button(playlist.title) { Task { await youtube.add(result, to: playlist) } }
+                            }
+                        }
+                    }
+                }
             }
         }
         .padding(14)

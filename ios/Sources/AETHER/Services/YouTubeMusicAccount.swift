@@ -11,6 +11,7 @@ struct YouTubePlaylistVideo: Identifiable, Hashable {
     let title: String
     let channelTitle: String
     let artworkURL: URL?
+    let playlistEntryID: String? = nil
 }
 
 struct YouTubePlaylist: Identifiable, Hashable {
@@ -106,6 +107,50 @@ final class YouTubeMusicAccount: ObservableObject {
         }
     }
 
+    func createPlaylist(title: String) async {
+        guard let session = store.load() else { errorMessage = "Sign in to manage playlists."; return }
+        do {
+            _ = try await client.createPlaylist(title: title, session: session)
+            await refreshPlaylists()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func renamePlaylist(_ playlist: YouTubePlaylist, title: String) async {
+        guard let session = store.load() else { return }
+        do {
+            try await client.editPlaylist(playlistID: playlist.id, actions: [["action": "ACTION_SET_PLAYLIST_NAME", "playlistName": title]], session: session)
+            await refreshPlaylists()
+        } catch { errorMessage = error.localizedDescription }
+    }
+
+    func deletePlaylist(_ playlist: YouTubePlaylist) async {
+        guard let session = store.load() else { return }
+        do {
+            try await client.deletePlaylist(playlistID: playlist.id, session: session)
+            await refreshPlaylists()
+        } catch { errorMessage = error.localizedDescription }
+    }
+
+    func add(_ video: YouTubePlaylistVideo, to playlist: YouTubePlaylist) async {
+        guard let session = store.load() else { return }
+        do {
+            try await client.editPlaylist(playlistID: playlist.id, actions: [["action": "ACTION_ADD_VIDEO", "addedVideoId": video.id, "dedupeOption": "DEDUPE_OPTION_SKIP"]], session: session)
+            videosByPlaylist[playlist.id] = nil
+            if selectedPlaylistID == playlist.id { await loadPlaylist(playlist) }
+        } catch { errorMessage = error.localizedDescription }
+    }
+
+    func remove(_ video: YouTubePlaylistVideo, from playlist: YouTubePlaylist) async {
+        guard let session = store.load(), let entry = video.playlistEntryID else { return }
+        do {
+            try await client.editPlaylist(playlistID: playlist.id, actions: [["action": "ACTION_REMOVE_VIDEO", "removedVideoId": video.id, "setVideoId": entry]], session: session)
+            videosByPlaylist[playlist.id] = nil
+            if selectedPlaylistID == playlist.id { await loadPlaylist(playlist) }
+        } catch { errorMessage = error.localizedDescription }
+    }
+
     func togglePlaylist(_ playlist: YouTubePlaylist) async {
         if selectedPlaylistID == playlist.id {
             selectedPlaylistID = nil
@@ -183,6 +228,57 @@ private final class YouTubeMusicClient {
             pages += 1
         }
         return all
+    }
+
+    func createPlaylist(title: String, session: YouTubeMusicWebSession) async throws -> String? {
+        let json = try await mutate("playlist/create", payload: ["title": title, "description": "", "privacyStatus": "PRIVATE"], session: session)
+        return Self.firstObject(for: "playlistId", in: json)?["playlistId"] as? String
+            ?? Self.firstObject(for: "playlistId", in: json)?["browseId"] as? String
+    }
+
+    func editPlaylist(playlistID: String, actions: [[String: Any]], session: YouTubeMusicWebSession) async throws {
+        _ = try await mutate("browse/edit_playlist", payload: ["playlistId": playlistID, "actions": actions], session: session)
+    }
+
+    func deletePlaylist(playlistID: String, session: YouTubeMusicWebSession) async throws {
+        _ = try await mutate("playlist/delete", payload: ["playlistId": playlistID], session: session)
+    }
+
+    private func mutate(_ endpoint: String, payload: [String: Any], session: YouTubeMusicWebSession) async throws -> Any {
+        let config = try await pageConfig(session: session)
+        let url = URL(string: "\(origin)/youtubei/v1/\(endpoint)?prettyPrint=false")!
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 30
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue(origin, forHTTPHeaderField: "Origin")
+        request.setValue("\(origin)/", forHTTPHeaderField: "Referer")
+        request.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36", forHTTPHeaderField: "User-Agent")
+        request.setValue("67", forHTTPHeaderField: "X-Youtube-Client-Name")
+        request.setValue(config.version, forHTTPHeaderField: "X-Youtube-Client-Version")
+        request.setValue("en", forHTTPHeaderField: "Accept-Language")
+        if let visitor = config.visitorData { request.setValue(visitor, forHTTPHeaderField: "X-Goog-Visitor-Id") }
+        request.setValue(session.cookieHeader, forHTTPHeaderField: "Cookie")
+        request.setValue(session.authorization(nowSeconds: Int64(Date().timeIntervalSince1970)), forHTTPHeaderField: "Authorization")
+        request.setValue("0", forHTTPHeaderField: "X-Goog-AuthUser")
+        var body = payload
+        body["context"] = ["client": ["clientName": "WEB_REMIX", "clientVersion": config.version,
+                                        "hl": "en", "gl": config.region ?? Locale.current.region?.identifier ?? "US"]]
+        if let visitor = config.visitorData,
+           var context = body["context"] as? [String: Any],
+           var client = context["client"] as? [String: Any] {
+            client["visitorData"] = visitor
+            context["client"] = client
+            body["context"] = context
+        }
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, response) = try await urlSession.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw ClientError.badResponse }
+        if http.statusCode == 401 || http.statusCode == 403 { throw ClientError.unauthorized }
+        guard (200..<300).contains(http.statusCode) else { throw ClientError.server(http.statusCode) }
+        do { return try JSONSerialization.jsonObject(with: data) }
+        catch { throw ClientError.badResponse }
     }
 
     func searchVideos(query: String, session: YouTubeMusicWebSession) async throws -> [YouTubePlaylistVideo] {
@@ -318,7 +414,9 @@ private final class YouTubeMusicClient {
             guard let id, !id.isEmpty else { return nil }
             let channel = (columns.dropFirst().first as? [String: Any])
                 .flatMap { text($0["musicResponsiveListItemFlexColumnRenderer"]) } ?? "YouTube Music"
-            return YouTubePlaylistVideo(id: id, title: title, channelTitle: channel, artworkURL: thumbnailURL(row))
+            let entryID = (row["playlistItemData"] as? [String: Any])?["playlistSetVideoId"] as? String
+            return YouTubePlaylistVideo(id: id, title: title, channelTitle: channel,
+                                         artworkURL: thumbnailURL(row), playlistEntryID: entryID)
         }
     }
 

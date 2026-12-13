@@ -6,6 +6,11 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject private var youtube: YouTubeMusicAccount
     @State private var showConnectionSheet = false
+    @State private var showCreatePlaylist = false
+    @State private var newPlaylistTitle = ""
+    @State private var playlistToRename: YouTubePlaylist?
+    @State private var playlistToDelete: YouTubePlaylist?
+    @State private var editedPlaylistTitle = ""
     var sidebarExpanded = true
     var onToggleSidebar: () -> Void = {}
 
@@ -61,6 +66,34 @@ struct SettingsView: View {
                 .presentationDragIndicator(.visible)
                 .presentationBackground(Ink.black)
         }
+        .alert("Create playlist", isPresented: $showCreatePlaylist) {
+            TextField("Playlist name", text: $newPlaylistTitle)
+            Button("Create") {
+                let title = newPlaylistTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !title.isEmpty else { return }
+                Task { await youtube.createPlaylist(title: title) }
+                newPlaylistTitle = ""
+            }
+            Button("Cancel", role: .cancel) { newPlaylistTitle = "" }
+        } message: { Text("A private playlist will be created in your YouTube Music account.") }
+        .alert("Rename playlist", isPresented: Binding(get: { playlistToRename != nil }, set: { if !$0 { playlistToRename = nil } })) {
+            TextField("Playlist name", text: $editedPlaylistTitle)
+            Button("Save") {
+                if let playlist = playlistToRename {
+                    let title = editedPlaylistTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !title.isEmpty { Task { await youtube.renamePlaylist(playlist, title: title) } }
+                }
+                playlistToRename = nil
+            }
+            Button("Cancel", role: .cancel) { playlistToRename = nil }
+        }
+        .alert("Delete playlist?", isPresented: Binding(get: { playlistToDelete != nil }, set: { if !$0 { playlistToDelete = nil } })) {
+            Button("Delete", role: .destructive) {
+                if let playlist = playlistToDelete { Task { await youtube.deletePlaylist(playlist) } }
+                playlistToDelete = nil
+            }
+            Button("Cancel", role: .cancel) { playlistToDelete = nil }
+        } message: { Text("This removes the playlist from your YouTube Music account.") }
     }
 
     @ViewBuilder
@@ -123,10 +156,18 @@ struct SettingsView: View {
 
             if !youtube.playlists.isEmpty {
                 Rectangle().fill(Ink.hairline).frame(height: 1)
-                Text("YOUR PLAYLISTS")
-                    .font(AETHERFont.micro(10))
-                    .tracking(1.6)
-                    .foregroundStyle(Ink.dim)
+                HStack {
+                    Text("YOUR PLAYLISTS")
+                        .font(AETHERFont.micro(10))
+                        .tracking(1.6)
+                        .foregroundStyle(Ink.dim)
+                    Spacer()
+                    Button { showCreatePlaylist = true } label: {
+                        Label("New", systemImage: "plus")
+                            .font(AETHERFont.meta(11)).foregroundStyle(.white)
+                    }
+                    .buttonStyle(.plain)
+                }
                 LazyVStack(spacing: 8) {
                     ForEach(youtube.playlists) { playlist in
                         playlistRow(playlist)
@@ -197,12 +238,32 @@ struct SettingsView: View {
                             .padding(.vertical, 4).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .contextMenu {
+                            Button("Open in YouTube Music", systemImage: "arrow.up.right.square") { youtube.openInYouTubeMusic(video) }
+                            if video.playlistEntryID != nil {
+                                Button("Remove from playlist", systemImage: "trash", role: .destructive) {
+                                    Task { await youtube.remove(video, from: playlist) }
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
         .padding(8)
         .background(Ink.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 12))
+        .contextMenu {
+            Button("Rename playlist", systemImage: "pencil") {
+                editedPlaylistTitle = playlist.title
+                playlistToRename = playlist
+            }
+            Button("Open in YouTube Music", systemImage: "arrow.up.right.square") {
+                youtube.openInYouTubeMusic(playlist)
+            }
+            Button("Delete playlist", systemImage: "trash", role: .destructive) {
+                playlistToDelete = playlist
+            }
+        }
     }
 
 }
