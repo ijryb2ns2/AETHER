@@ -1,0 +1,244 @@
+// NowPlayingView.swift — AETHER (iOS)
+// Full-screen Now Playing. Layout is decided by AVAILABLE SIZE only
+// (AETHERCore.NowPlayingLayout), never by device model or a hard
+// portrait/landscape flag — Phase 2b acceptance requirement.
+//
+//   Narrow (stacked):  cover on top, title, dial, controls below.
+//   Wide (columns):    cover | title+dial+controls | queue/lyrics.
+//
+// Split-view, multitasking and iPad sizes all flow through GeometryReader.
+// GPL-3.0 — AETHER (GHOSTxASR/AETHER).
+
+import SwiftUI
+import UIKit
+
+struct NowPlayingView: View {
+    @EnvironmentObject var player: FakePlayer
+    var onClose: () -> Void = {}
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = Double(geo.size.width), h = Double(geo.size.height)
+            let mode = NowPlayingLayout.mode(width: w, height: h)
+            ZStack {
+                Ink.black
+                // Ambient light: fake cover colours as soft blobs (Ambient.kt idea, simplified).
+                ambient
+                if mode == .columns {
+                    columns(width: w, height: h)
+                } else {
+                    stacked(width: w, height: h)
+                }
+            }
+            .background(Ink.black)
+        }
+        .background(Ink.black)
+    }
+
+    // MARK: - Narrow: cover top, controls bottom
+
+    private func stacked(width: Double, height: Double) -> some View {
+        let cover = NowPlayingLayout.stackedCoverSize(width: width, height: height)
+        return ScrollView {
+            VStack(spacing: 16) {
+                header
+                coverView(size: CGFloat(cover))
+                titleBlock
+                ClockDial(progress: player.progress) { player.seek(fraction: $0) }
+                    .frame(height: 180)
+                    .padding(.horizontal, 24)
+                timeRow
+                controls
+                Strapline(text: "Fake data — no audio yet")
+                    .padding(.top, 8)
+            }
+            .padding(.horizontal, Ink.edgePadding)
+            .padding(.vertical, 16)
+        }
+    }
+
+    // MARK: - Wide: cover | controls | queue/lyrics
+
+    private func columns(width: Double, height: Double) -> some View {
+        let cover = NowPlayingLayout.columnsCoverSize(width: width, height: height)
+        return HStack(alignment: .top, spacing: 32) {
+            VStack(spacing: 16) {
+                header
+                coverView(size: CGFloat(cover))
+                titleBlock
+            }
+            .frame(width: CGFloat(cover) + 8)
+            VStack(spacing: 12) {
+                ClockDial(progress: player.progress) { player.seek(fraction: $0) }
+                    .frame(height: 220)
+                timeRow
+                controls
+                Strapline(text: "Fake data — no audio yet")
+            }
+            .frame(maxWidth: .infinity)
+            sideColumn
+                .frame(width: 300)
+        }
+        .padding(.horizontal, Ink.edgePadding)
+        .padding(.vertical, 16)
+    }
+
+    // MARK: - Shared parts
+
+    private var header: some View {
+        HStack {
+            Button(action: onClose) {
+                Image(systemName: "chevron.down")
+                    .foregroundStyle(.white)
+                    .padding(10)
+                    .glass(cornerRadius: 20)
+            }
+            Spacer()
+            Strapline(text: "Now Playing")
+            Spacer()
+            Image(systemName: "ellipsis")
+                .foregroundStyle(.white)
+                .padding(10)
+                .glass(cornerRadius: 20)
+        }
+    }
+
+    private func coverView(size: CGFloat) -> some View {
+        Group {
+            if let img = UIImage(named: player.currentTrack.artwork.url(px: 800) ?? "statue-hera") {
+                Image(uiImage: img).resizable().scaledToFill()
+            } else { Ink.coal }
+        }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Ink.hairline, lineWidth: 1))
+        .shadow(color: .black.opacity(0.6), radius: 24, y: 12)
+    }
+
+    private var titleBlock: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(player.currentTrack.title)
+                .font(AETHERFont.display(28))
+                .foregroundStyle(.white)
+                .lineLimit(2)
+            Text(player.currentTrack.artistLine)
+                .font(AETHERFont.body(16))
+                .foregroundStyle(Ink.grey)
+                .lineLimit(1)
+            if let album = player.currentTrack.album?.title {
+                Text(album.uppercased())
+                    .font(AETHERFont.label(10))
+                    .tracking(1.2)
+                    .foregroundStyle(Ink.dim)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var timeRow: some View {
+        HStack {
+            Text(timeString(Int64(player.progress * Double(player.currentTrack.durationMs ?? 0))))
+                .font(AETHERFont.micro(9))
+                .foregroundStyle(Ink.grey)
+            Spacer()
+            Text(timeString(player.currentTrack.durationMs))
+                .font(AETHERFont.micro(9))
+                .foregroundStyle(Ink.grey)
+        }
+        .padding(.horizontal, 4)
+    }
+
+    private var controls: some View {
+        VStack(spacing: 14) {
+            HStack(spacing: 36) {
+                Button { player.toggleShuffle() } label: {
+                    Image(systemName: "shuffle")
+                        .foregroundStyle(player.state.shuffle ? Ink.signal : Ink.grey)
+                }
+                Button { player.previous() } label: {
+                    Image(systemName: "backward.fill").font(.title2).foregroundStyle(.white)
+                }
+                Button { player.toggle() } label: {
+                    Image(systemName: player.isPlaying ? "pause.circle.fill" : "play.circle.fill")
+                        .font(.system(size: 56))
+                        .foregroundStyle(.white)
+                }
+                Button { player.next() } label: {
+                    Image(systemName: "forward.fill").font(.title2).foregroundStyle(.white)
+                }
+                Button { player.cycleRepeat() } label: {
+                    Image(systemName: player.state.repeatMode == .one ? "repeat.1" : "repeat")
+                        .foregroundStyle(player.state.repeatMode == .off ? Ink.grey : Ink.signal)
+                }
+            }
+            HStack(spacing: 24) {
+                Label("Lyrics", systemImage: "text.quote")
+                Label("Video", systemImage: "play.rectangle")
+                Label("Cast", systemImage: "tv")
+                Label("Keep", systemImage: "arrow.down.circle")
+            }
+            .font(AETHERFont.label(9))
+            .foregroundStyle(Ink.grey)
+        }
+        .padding(.vertical, 12)
+        .glass(cornerRadius: 28)
+    }
+
+    private var sideColumn: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Strapline(text: "Up next")
+            ScrollView {
+                VStack(spacing: 4) {
+                    ForEach(queuedTracks) { track in
+                        HStack(spacing: 10) {
+                            Group {
+                                if let img = UIImage(named: track.artwork.url(px: 100) ?? "statue-hera") {
+                                    Image(uiImage: img).resizable().scaledToFill()
+                                } else { Ink.coal }
+                            }
+                            .frame(width: 36, height: 36)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(track.title).font(AETHERFont.body(13)).foregroundStyle(.white).lineLimit(1)
+                                Text(track.artistLine).font(AETHERFont.meta(11)).foregroundStyle(Ink.grey).lineLimit(1)
+                            }
+                            Spacer()
+                        }
+                        .padding(6)
+                        .background(track.id == player.currentTrack.id ? Ink.coal : .clear,
+                                    in: RoundedRectangle(cornerRadius: 10))
+                    }
+                }
+            }
+            Divider().background(Ink.hairline)
+            Strapline(text: "Lyrics")
+            Text("Words will appear here.\nFake data stage — no lyrics fetched.")
+                .font(AETHERFont.body(14))
+                .foregroundStyle(Ink.grey)
+        }
+        .padding(16)
+        .glass(cornerRadius: 20)
+    }
+
+    private var queuedTracks: [Track] {
+        guard let idx = FakeLibrary.index(of: player.currentTrack.id) else { return FakeLibrary.tracks }
+        return Array(FakeLibrary.tracks[idx...])
+    }
+
+    private var ambient: some View {
+        // Four soft blobs from the cover's palette idea — static fake colours.
+        ZStack {
+            Circle().fill(Ink.coal).frame(width: 420, height: 420).offset(x: -140, y: -220).opacity(0.9)
+            Circle().fill(Color(red: 0.12, green: 0.12, blue: 0.16)).frame(width: 380, height: 380).offset(x: 160, y: -180)
+            Circle().fill(Color(red: 0.10, green: 0.10, blue: 0.12)).frame(width: 360, height: 360).offset(x: 140, y: 240)
+        }
+        .blur(radius: 60)
+        .opacity(0.8)
+    }
+
+    private func timeString(_ ms: Int64?) -> String {
+        guard let ms else { return "--:--" }
+        let s = Int(ms / 1000)
+        return String(format: "%d:%02d", s / 60, s % 60)
+    }
+}
