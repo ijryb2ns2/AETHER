@@ -34,6 +34,23 @@ final class FakePlayer: ObservableObject {
 
     var isPlaying: Bool { state.status == .playing }
     var progress: Double { state.progress }
+    var queueTracks: [Track] {
+        guard !youtubeQueue.isEmpty else {
+            return tracks.indices.contains(state.trackIndex) ? Array(tracks[state.trackIndex...]) : tracks
+        }
+        return youtubeQueue.map { video in
+            Track(id: .of(source: "youtube", key: video.id), title: video.title,
+                  artists: video.channelTitle.isEmpty ? [] : [ArtistRef(name: video.channelTitle)],
+                  artwork: video.artworkURL.map { Artwork.single(url: $0.absoluteString, width: 800, height: 800) } ?? .none)
+        }
+    }
+
+    func playQueueTrack(_ track: Track) {
+        guard activeYouTubeID != nil else { play(track: track); return }
+        guard let index = youtubeQueue.firstIndex(where: { $0.id == track.id.key }) else { return }
+        youtubeIndex = index
+        Task { await loadYouTubeAtCurrentIndex(startPlaying: true) }
+    }
 
     func play(track: Track) {
         clearAudioPlayer()
@@ -99,7 +116,11 @@ final class FakePlayer: ObservableObject {
     func toggle() {
         if activeYouTubeID != nil, let audioPlayer {
             if isPlaying { audioPlayer.pause(); state.pause() }
-            else { audioPlayer.play(); state.status = .playing }
+            else {
+                if state.status == .ended { audioPlayer.seek(to: .zero) }
+                audioPlayer.play()
+                state.status = .playing
+            }
             updateNowPlayingInfo()
             objectWillChange.send()
             return
@@ -110,6 +131,13 @@ final class FakePlayer: ObservableObject {
 
     func next() {
         if activeYouTubeID != nil, !youtubeQueue.isEmpty {
+            if youtubeIndex == youtubeQueue.count - 1 && state.repeatMode == .off {
+                audioPlayer?.pause()
+                state.status = .ended
+                updateNowPlayingInfo()
+                objectWillChange.send()
+                return
+            }
             youtubeIndex = (youtubeIndex + 1) % youtubeQueue.count
             Task { await loadYouTubeAtCurrentIndex(startPlaying: true) }
             return

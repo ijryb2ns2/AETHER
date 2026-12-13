@@ -107,13 +107,13 @@ struct HomeView: View {
         }
         if item.kind == .video {
             let selected = YouTubePlaylistVideo(id: item.id, title: item.title, channelTitle: item.subtitle, artworkURL: item.artworkURL)
-            await player.playYouTube(selected, queue: queue)
             onOpenNowPlaying()
+            await player.playYouTube(selected, queue: queue)
         } else {
             let videos = await youtube.fetchVideos(for: item)
             guard let first = videos.first else { return }
-            await player.playYouTube(first, queue: videos)
             onOpenNowPlaying()
+            await player.playYouTube(first, queue: videos)
         }
     }
 

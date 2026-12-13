@@ -224,8 +224,8 @@ struct SettingsView: View {
                     ForEach(youtube.videosByPlaylist[playlist.id] ?? []) { video in
                         Button {
                             Task {
-                                await player.playYouTube(video, queue: youtube.videosByPlaylist[playlist.id] ?? [video])
                                 onOpenNowPlaying()
+                                await player.playYouTube(video, queue: youtube.videosByPlaylist[playlist.id] ?? [video])
                             }
                         } label: {
                             HStack(spacing: 10) {

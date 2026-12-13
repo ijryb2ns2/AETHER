@@ -72,7 +72,7 @@ struct NowPlayingView: View {
                 timeRow
                 controls()
                     .padding(.vertical, 12)
-                Strapline(text: "Fake data — no audio yet")
+                Strapline(text: player.currentTrack.id.source == "youtube" ? "YOUTUBE MUSIC · PLAYING IN AETHER" : "DEMO PREVIEW · NO AUDIO")
                     .padding(.top, 8)
             }
             .padding(.horizontal, Ink.edgePadding)
@@ -113,7 +113,7 @@ struct NowPlayingView: View {
                     .padding(.top, CGFloat(clockDrop))
                 timeRow
                     .padding(.top, 12)
-                Strapline(text: "Fake data — no audio yet")
+                Strapline(text: player.currentTrack.id.source == "youtube" ? "YOUTUBE MUSIC · PLAYING IN AETHER" : "DEMO PREVIEW · NO AUDIO")
                     .padding(.top, 12)
                 Spacer(minLength: 24)
                 controls(compact: columnWidth < 440)
@@ -199,6 +199,12 @@ struct NowPlayingView: View {
                     .tracking(1.2)
                     .foregroundStyle(Ink.dim)
             }
+            if player.state.status == .loading {
+                HStack(spacing: 8) {
+                    ProgressView().tint(Ink.grey).scaleEffect(0.8)
+                    Text("Resolving audio stream…").font(AETHERFont.meta(11)).foregroundStyle(Ink.grey)
+                }
+            }
             if let error = player.playbackError {
                 Text(error).font(AETHERFont.meta(11)).foregroundStyle(Ink.signal).lineLimit(3)
             }
@@ -275,23 +281,29 @@ struct NowPlayingView: View {
             ScrollView {
                 VStack(spacing: 4) {
                     ForEach(queuedTracks) { track in
-                        HStack(spacing: 10) {
-                            Group {
-                                if let img = UIImage(named: track.artwork.url(px: 100) ?? "statue-hera") {
-                                    Image(uiImage: img).resizable().scaledToFill()
-                                } else { Ink.coal }
+                        Button { player.playQueueTrack(track) } label: {
+                            HStack(spacing: 10) {
+                                let artwork = track.artwork.url(px: 100) ?? "statue-hera"
+                                Group {
+                                    if let url = URL(string: artwork), url.scheme == "https" {
+                                        AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { Ink.coal }
+                                    } else if let image = UIImage(named: artwork) {
+                                        Image(uiImage: image).resizable().scaledToFill()
+                                    } else { Ink.coal }
+                                }
+                                .frame(width: 36, height: 36)
+                                .clipShape(RoundedRectangle(cornerRadius: 6))
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(track.title).font(AETHERFont.body(13)).foregroundStyle(.white).lineLimit(1)
+                                    Text(track.artistLine).font(AETHERFont.meta(11)).foregroundStyle(Ink.grey).lineLimit(1)
+                                }
+                                Spacer()
                             }
-                            .frame(width: 36, height: 36)
-                            .clipShape(RoundedRectangle(cornerRadius: 6))
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(track.title).font(AETHERFont.body(13)).foregroundStyle(.white).lineLimit(1)
-                                Text(track.artistLine).font(AETHERFont.meta(11)).foregroundStyle(Ink.grey).lineLimit(1)
-                            }
-                            Spacer()
+                            .padding(6)
+                            .background(track.id == player.currentTrack.id ? Ink.coal : .clear,
+                                        in: RoundedRectangle(cornerRadius: 10))
                         }
-                        .padding(6)
-                        .background(track.id == player.currentTrack.id ? Ink.coal : .clear,
-                                    in: RoundedRectangle(cornerRadius: 10))
+                        .buttonStyle(.plain)
                     }
                 }
             }
@@ -305,10 +317,7 @@ struct NowPlayingView: View {
         .glass(cornerRadius: 20)
     }
 
-    private var queuedTracks: [Track] {
-        guard let idx = FakeLibrary.index(of: player.currentTrack.id) else { return FakeLibrary.tracks }
-        return Array(FakeLibrary.tracks[idx...])
-    }
+    private var queuedTracks: [Track] { player.queueTracks }
 
     private var ambient: some View {
         // Four soft blobs from the cover's palette idea — static fake colours.

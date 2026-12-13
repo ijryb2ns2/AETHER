@@ -100,7 +100,8 @@ struct LibraryView: View {
             }
             ForEach(youtube.searchResults) { result in
                 Button {
-                    Task { await player.playYouTube(result, queue: youtube.searchResults); onOpenNowPlaying() }
+                    onOpenNowPlaying()
+                    Task { await player.playYouTube(result, queue: youtube.searchResults) }
                 } label: {
                     HStack(spacing: 11) {
                         AsyncImage(url: result.artworkURL) { $0.resizable().scaledToFill() } placeholder: {
