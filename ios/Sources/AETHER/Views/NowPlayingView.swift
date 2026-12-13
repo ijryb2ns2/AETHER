@@ -309,9 +309,8 @@ struct NowPlayingView: View {
             }
             Divider().background(Ink.hairline)
             Strapline(text: "Lyrics")
-            Text("Words will appear here.\nFake data stage — no lyrics fetched.")
-                .font(AETHERFont.body(14))
-                .foregroundStyle(Ink.grey)
+            LyricsPanelView(track: player.currentTrack, positionMs: player.state.positionMs)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .padding(16)
         .glass(cornerRadius: 20)

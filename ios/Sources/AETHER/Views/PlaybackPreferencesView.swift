@@ -39,7 +39,7 @@ struct PlaybackPreferencesView: View {
             }
 
             settingSection("III", "Now Playing & Lyrics") {
-                PreferenceToggle(title: "Timed lyrics", detail: "Enable timed-lyrics lookups when a compatible provider is available.", value: $timedLyrics)
+                PreferenceToggle(title: "Timed lyrics", detail: "Allow LRCLIB lookups using the current track details.", value: $timedLyrics)
                 if timedLyrics {
                     Text("Lyrics providers can disclose the searched track title, artist, album, and duration to retrieve matching lyrics.")
                         .font(AETHERFont.meta(11)).foregroundStyle(Ink.dim)

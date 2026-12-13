@@ -16,6 +16,7 @@
 		6B71CE43C8E60A8CF5538672 /* Ink.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDBB471CA00A6476278A7F0F /* Ink.swift */; };
 		A156CE44A6794E1738B5BECF /* FakePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F116B59D85E85187B94143D /* FakePlayer.swift */; };
 		96174A2908E883F45ED02550 /* FavoriteTracks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AE11ED438F572772B6B69E8 /* FavoriteTracks.swift */; };
+		F840C3DA5F56A3750862B9C1 /* LyricsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4481E4E3F4B932857738AFD4 /* LyricsService.swift */; };
 		AB9EB5A1518451DCCB70F976 /* YouTubeMusicAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1228A30E4E6D7E80BE413A94 /* YouTubeMusicAccount.swift */; };
 		25F35B0C6F9FECE981035565 /* YouTubeMusicSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30287803D6D3664556807A90 /* YouTubeMusicSession.swift */; };
 		439CD47F315805774DCF189A /* YouTubeMusicStreamResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7721688C5797321FF9199FDD /* YouTubeMusicStreamResolver.swift */; };
@@ -33,6 +34,7 @@
 		17E4C600CDFB6D6135E07A76 /* FakeLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63EE659928C59FB45A169440 /* FakeLibrary.swift */; };
 		BC8CEB55047FEE30175CBDD0 /* Halftone.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29766198898D367B7864971A /* Halftone.swift */; };
 		791FA62543DEC1BF9836CFE4 /* Layout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38C9FE6908383E154D3AAC60 /* Layout.swift */; };
+		4E812D4CA1C540ECF7F885F3 /* LrcLyrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1740BBE7E354B1531E26463 /* LrcLyrics.swift */; };
 		AF50F32C4375A57B126DA842 /* PlaybackState.swift in Sources */ = {isa = PBXBuildFile; fileRef = B29A6287249BB590816C8616 /* PlaybackState.swift */; };
 		F2814077AE897A36488CC1B7 /* Track.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08E1DB7EF747BF003E39E2C8 /* Track.swift */; };
 		F975B45FDC93E6CBF7C9C4F0 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3B41F9D03BBA6F29D0808887 /* Assets.xcassets */; };
@@ -59,6 +61,7 @@
 		CDBB471CA00A6476278A7F0F /* Ink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Ink.swift; sourceTree = "<group>"; };
 		7F116B59D85E85187B94143D /* FakePlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FakePlayer.swift; sourceTree = "<group>"; };
 		7AE11ED438F572772B6B69E8 /* FavoriteTracks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoriteTracks.swift; sourceTree = "<group>"; };
+		4481E4E3F4B932857738AFD4 /* LyricsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsService.swift; sourceTree = "<group>"; };
 		1228A30E4E6D7E80BE413A94 /* YouTubeMusicAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubeMusicAccount.swift; sourceTree = "<group>"; };
 		30287803D6D3664556807A90 /* YouTubeMusicSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubeMusicSession.swift; sourceTree = "<group>"; };
 		7721688C5797321FF9199FDD /* YouTubeMusicStreamResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubeMusicStreamResolver.swift; sourceTree = "<group>"; };
@@ -76,6 +79,7 @@
 		63EE659928C59FB45A169440 /* FakeLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FakeLibrary.swift; sourceTree = "<group>"; };
 		29766198898D367B7864971A /* Halftone.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Halftone.swift; sourceTree = "<group>"; };
 		38C9FE6908383E154D3AAC60 /* Layout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Layout.swift; sourceTree = "<group>"; };
+		C1740BBE7E354B1531E26463 /* LrcLyrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LrcLyrics.swift; sourceTree = "<group>"; };
 		B29A6287249BB590816C8616 /* PlaybackState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackState.swift; sourceTree = "<group>"; };
 		08E1DB7EF747BF003E39E2C8 /* Track.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Track.swift; sourceTree = "<group>"; };
 		3B41F9D03BBA6F29D0808887 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -127,6 +131,7 @@
 				63EE659928C59FB45A169440 /* FakeLibrary.swift */,
 				29766198898D367B7864971A /* Halftone.swift */,
 				38C9FE6908383E154D3AAC60 /* Layout.swift */,
+				C1740BBE7E354B1531E26463 /* LrcLyrics.swift */,
 				B29A6287249BB590816C8616 /* PlaybackState.swift */,
 				08E1DB7EF747BF003E39E2C8 /* Track.swift */,
 			);
@@ -188,6 +193,7 @@
 		6EE67047A4B2648DDBB08231 /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				4481E4E3F4B932857738AFD4 /* LyricsService.swift */,
 				1228A30E4E6D7E80BE413A94 /* YouTubeMusicAccount.swift */,
 				30287803D6D3664556807A90 /* YouTubeMusicSession.swift */,
 				7721688C5797321FF9199FDD /* YouTubeMusicStreamResolver.swift */,
@@ -318,6 +324,7 @@
 				6B71CE43C8E60A8CF5538672 /* Ink.swift in Sources */,
 				A156CE44A6794E1738B5BECF /* FakePlayer.swift in Sources */,
 				96174A2908E883F45ED02550 /* FavoriteTracks.swift in Sources */,
+				F840C3DA5F56A3750862B9C1 /* LyricsService.swift in Sources */,
 				AB9EB5A1518451DCCB70F976 /* YouTubeMusicAccount.swift in Sources */,
 				25F35B0C6F9FECE981035565 /* YouTubeMusicSession.swift in Sources */,
 				439CD47F315805774DCF189A /* YouTubeMusicStreamResolver.swift in Sources */,
@@ -335,6 +342,7 @@
 				17E4C600CDFB6D6135E07A76 /* FakeLibrary.swift in Sources */,
 				BC8CEB55047FEE30175CBDD0 /* Halftone.swift in Sources */,
 				791FA62543DEC1BF9836CFE4 /* Layout.swift in Sources */,
+				4E812D4CA1C540ECF7F885F3 /* LrcLyrics.swift in Sources */,
 				AF50F32C4375A57B126DA842 /* PlaybackState.swift in Sources */,
 				F2814077AE897A36488CC1B7 /* Track.swift in Sources */,
 			);
