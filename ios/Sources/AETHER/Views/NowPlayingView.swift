@@ -44,7 +44,7 @@ struct NowPlayingView: View {
         return ScrollView {
             VStack(spacing: 16) {
                 header()
-                coverView(width: CGFloat(artworkWidth), height: CGFloat(artworkHeight))
+                coverView(width: CGFloat(cover))
                 titleBlock
                 ClockDial(progress: player.progress) { player.seek(fraction: $0) }
                     .frame(height: 180)
