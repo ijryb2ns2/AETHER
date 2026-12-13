@@ -382,8 +382,6 @@ def main():
         lines.append("\t\t\t\t);")
         lines.append("\t\t\t\tMARKETING_VERSION = 3.1.0;")
         lines.append("\t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = \"app.aether.ios\";")
-        lines.append("\t\t\t\tYOUTUBE_OAUTH_CLIENT_ID = \"\";")
-        lines.append("\t\t\t\tYOUTUBE_OAUTH_URL_SCHEME = \"app.aether.ios.youtubeauth\";")
         lines.append("\t\t\t\tPRODUCT_NAME = \"$(TARGET_NAME)\";")
         lines.append("\t\t\t\tSWIFT_EMIT_LOC_STRINGS = YES;")
         lines.append("\t\t\t\tSWIFT_VERSION = 5.0;")

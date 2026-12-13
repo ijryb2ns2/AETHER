@@ -1,18 +1,15 @@
-# AETHER for iPad — iOS (official account metadata stage)
+# AETHER for iPad — iOS (Android feature-port in progress)
 
 Independent iOS project. **The Android project is untouched** — this folder is
 additive only (`git status` shows `?? ios/`). No Gradle file, no Android module
 was modified.
 
-- **Stage:** official Google OAuth + YouTube Data API playlist metadata foundation.
-  AETHER does not extract, download, or play YouTube audio. The user can open a
-  returned playlist in the official YouTube Music app; native playback is still
-  a separate phase. Existing artwork and demo tracks remain local fake data.
-  The Library search and favorites operate on those demo tracks; favorites are
-  stored only on-device. Lyrics use an honest unavailable state until a licensed
-  lyrics source exists. Shuffle/repeat-one and the Video/Cast/Keep actions now
-  respond, with Video handing off to YouTube Music search, Cast explaining its
-  current limitation, and Keep saving a local favorite.
+- **Stage:** Android feature parity is being ported in validated phases. The iOS
+  app now uses the Android YouTube Music web-session sign-in pattern and reads
+  account playlist/song metadata; stream playback and the remaining Android
+  modules are not ported yet. The iOS implementation uses internal WEB_REMIX
+  endpoints, not a public YouTube SDK, and may need updates when those endpoints
+  change. Existing demo tracks remain for UI preview while porting continues.
 - **Style:** pure black, one glass, halftone — after `core/designsystem`
   (`Tokens.kt` / `Type.kt` / `ClockDial` / `DotMorph` ideas). The sidebar toggle
   lives beside the page title (no empty navigation-bar strip); the Listen masthead
@@ -39,32 +36,21 @@ was modified.
 > run on macOS — commands below. Nothing here claims an Xcode build was run
 > in the sandbox.
 
-## Configure the official YouTube account connection
+## YouTube Music account port
 
-The Settings tab uses Google OAuth (authorization code + PKCE) and the official
-YouTube Data API read-only scope to list the signed-in account's playlists and
-load their visible video/song metadata on demand. Each item can be opened in
-`music.youtube.com`. It stores only the refresh token in iOS Keychain; access
-tokens stay in memory. This is metadata integration only—not a YouTube Music
-audio/player API, and it may not include every personalized Music mix, liked
-song collection, or item in a user's library.
+The iOS sign-in flow is a constrained WebKit page matching the existing Android
+flow: Google/YouTube HTTPS hosts only, no JavaScript bridge, then the resulting
+YouTube Music session is stored in Keychain. The iOS client requests the same
+WEB_REMIX browse endpoint used by the Android `ytmusic` module and currently
+syncs account playlists plus their visible item metadata. It does not ask for a
+separate Google OAuth Client ID. This is an internal web-client interface, not a
+public YouTube API/SDK; responses and sign-in behavior can change.
 
-Before sign-in can work, configure your own Google Cloud project:
-
-1. Enable **YouTube Data API v3** and configure the OAuth consent screen. If the
-   consent screen is in Testing, add the Google account used on the iPad as a
-   test user.
-2. Create an **iOS OAuth client** whose bundle ID is `app.aether.ios`.
-3. In the app target's Debug and Release build settings, set
-   `YOUTUBE_OAUTH_CLIENT_ID` to that client ID and
-   `YOUTUBE_OAUTH_URL_SCHEME` to its reversed scheme
-   (`com.googleusercontent.apps.` followed by the client ID prefix before
-   `.apps.googleusercontent.com`). Rebuild the app after configuring these.
-
-The OAuth client ID is a public app identifier, not a password. Never add a
-Google client secret, user's password, access token, or refresh token to this
-repository, CI, or chat. The unsigned CI artifact shows the connection sheet, but OAuth sign-in cannot
-start until a client ID and URL scheme are configured for the build.
+This phase does **not** yet port Android's stream resolver, playback service,
+offline downloads, or background audio. Playlist/video rows hand off to the
+official YouTube Music app until the native iOS player phase is complete.
+Cookies are never logged; only the minimum session cookie header is kept in
+Keychain.
 
 ## Build & run (macOS)
 

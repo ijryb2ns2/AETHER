@@ -2,7 +2,6 @@
 // GPL-3.0 — AETHER.
 
 import SwiftUI
-import UIKit
 
 struct SettingsView: View {
     @EnvironmentObject private var youtube: YouTubeMusicAccount
@@ -37,7 +36,7 @@ struct SettingsView: View {
                             Text("About this connection")
                                 .font(AETHERFont.display(22))
                                 .foregroundStyle(.white)
-                            Text("AETHER uses Google sign-in and the official YouTube Data API to show account playlist information. It does not retrieve, download, or play audio. Open a playlist in the official YouTube Music app to listen there.")
+                            Text("AETHER signs in to YouTube Music, syncs account playlists and song metadata, and opens selected items in YouTube Music. Stream playback and the rest of the Android feature set are being ported in stages.")
                                 .font(AETHERFont.meta(14))
                                 .foregroundStyle(Ink.grey)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -54,8 +53,9 @@ struct SettingsView: View {
         .background(Ink.black)
         .task { await youtube.restoreSession() }
         .sheet(isPresented: $showConnectionSheet) {
-            YouTubeConnectionSheet()
-                .presentationDetents([.medium, .large])
+            YouTubeMusicSignInView()
+                .environmentObject(youtube)
+                .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
                 .presentationBackground(Ink.black)
         }
@@ -74,9 +74,7 @@ struct SettingsView: View {
                     Text("YouTube Music")
                         .font(AETHERFont.body(18))
                         .foregroundStyle(.white)
-                    Text(youtube.isConnected
-                         ? (youtube.accountEmail ?? "Google account connected")
-                         : (youtube.isConfigured ? "Connect to view your playlists" : "Google OAuth setup required"))
+                    Text(youtube.isConnected ? "YouTube Music connected" : "Sign in to sync your library")
                         .font(AETHERFont.meta(12))
                         .foregroundStyle(Ink.grey)
                         .lineLimit(2)
@@ -89,12 +87,6 @@ struct SettingsView: View {
                 }
             }
 
-            if !youtube.isConfigured {
-                Text("To enable sign-in, configure a Google OAuth iOS client ID and matching reversed URL scheme in the app's Xcode build settings. No password or client secret belongs in this app or repository.")
-                    .font(AETHERFont.meta(12))
-                    .foregroundStyle(Ink.grey)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
 
             HStack(spacing: 12) {
                 if youtube.isConnected {
@@ -112,7 +104,7 @@ struct SettingsView: View {
                     }
                 } else {
                     Button { showConnectionSheet = true } label: {
-                        Label("Connect Google account", systemImage: "person.crop.circle.badge.checkmark")
+                        Label("Sign in to YouTube Music", systemImage: "person.crop.circle.badge.checkmark")
                     }
                 }
                 if youtube.isLoading { ProgressView().tint(.white) }
@@ -211,88 +203,4 @@ struct SettingsView: View {
         .background(Ink.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 12))
     }
 
-    private static var activeWindow: UIWindow? {
-        UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .flatMap(\.windows)
-            .first(where: \.isKeyWindow)
-    }
-}
-
-private struct YouTubeConnectionSheet: View {
-    @EnvironmentObject private var youtube: YouTubeMusicAccount
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(spacing: 20) {
-            HStack {
-                Spacer()
-                Button("Done") { dismiss() }
-                    .font(AETHERFont.meta(14))
-                    .foregroundStyle(Ink.grey)
-            }
-            Image(systemName: "play.rectangle.fill")
-                .font(.system(size: 36))
-                .foregroundStyle(.white)
-                .padding(.top, 4)
-            Text("Connect YouTube Music")
-                .font(AETHERFont.display(30))
-                .foregroundStyle(.white)
-                .multilineTextAlignment(.center)
-            Text("Sign in securely with Google to read your YouTube playlist metadata. AETHER never sees or stores your Google password, and playback stays in the official YouTube Music app.")
-                .font(AETHERFont.meta(14))
-                .foregroundStyle(Ink.grey)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-
-            if !youtube.isConfigured {
-                Label("App OAuth setup is still required", systemImage: "info.circle")
-                    .font(AETHERFont.meta(12))
-                    .foregroundStyle(Ink.signal)
-                    .multilineTextAlignment(.center)
-            }
-            if let message = youtube.errorMessage {
-                Text(message)
-                    .font(AETHERFont.meta(12))
-                    .foregroundStyle(Ink.signal)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            Button {
-                guard let window = Self.activeWindow else { return }
-                Task { await youtube.connect(from: window) }
-            } label: {
-                Label(youtube.isLoading ? "Opening secure sign-in…" : "Continue with Google",
-                      systemImage: "person.crop.circle.badge.checkmark")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(.white)
-            .foregroundStyle(.black)
-            .disabled(youtube.isLoading)
-
-            Link(destination: URL(string: "https://music.youtube.com")!) {
-                Text("Open the official YouTube Music app")
-                    .font(AETHERFont.meta(12))
-                    .foregroundStyle(Ink.grey)
-                    .underline()
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(28)
-        .frame(maxWidth: 520, maxHeight: .infinity)
-        .frame(maxWidth: .infinity)
-        .background(Ink.black.ignoresSafeArea())
-        .onChange(of: youtube.isConnected) { _, connected in
-            if connected { dismiss() }
-        }
-    }
-
-    private static var activeWindow: UIWindow? {
-        UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .flatMap(\.windows)
-            .first(where: \.isKeyWindow)
-    }
 }
