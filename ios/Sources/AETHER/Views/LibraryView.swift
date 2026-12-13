@@ -1,5 +1,5 @@
 // LibraryView.swift — AETHER (iOS)
-// Fake-data music library: track rows. Tap plays (fake) and opens Now Playing.
+// Searchable demo library with locally persisted favorites.
 // GPL-3.0 — AETHER.
 
 import SwiftUI
@@ -7,9 +7,20 @@ import UIKit
 
 struct LibraryView: View {
     @EnvironmentObject var player: FakePlayer
+    @EnvironmentObject private var favorites: FavoriteTracks
+    @State private var query = ""
+    @State private var favoritesOnly = false
     var onOpenNowPlaying: () -> Void = {}
     var sidebarExpanded = true
     var onToggleSidebar: () -> Void = {}
+
+    private var visibleTracks: [Track] {
+        FakeLibrary.tracks.filter { track in
+            let matchesText = query.isEmpty || [track.title, track.artistLine, track.album?.title ?? ""]
+                .contains { $0.localizedCaseInsensitiveContains(query) }
+            return matchesText && (!favoritesOnly || favorites.contains(track))
+        }
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -25,39 +36,33 @@ struct LibraryView: View {
                             SidebarToggleButton(expanded: sidebarExpanded, action: onToggleSidebar)
                         }
                         .padding(.top, 24)
-                        Strapline(text: "\(FakeLibrary.tracks.count) songs — fake data")
-                        LazyVGrid(columns: gridColumns(width: geo.size.width), spacing: 8) {
-                            ForEach(FakeLibrary.tracks) { track in
-                                Button {
-                                    player.play(track: track)
-                                    onOpenNowPlaying()
-                                } label: {
-                                    HStack(spacing: 12) {
-                                        cover(asset: track.artwork.url(px: 200) ?? "statue-hera")
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(track.title)
-                                                .font(AETHERFont.body(15))
-                                                .foregroundStyle(.white)
-                                                .lineLimit(1)
-                                            Text(track.artistLine)
-                                                .font(AETHERFont.meta(12))
-                                                .foregroundStyle(Ink.grey)
-                                                .lineLimit(1)
-                                        }
-                                        Spacer()
-                                        Text(timeString(track.durationMs))
-                                            .font(AETHERFont.micro(9))
-                                            .foregroundStyle(Ink.dim)
-                                        if player.currentTrack.id == track.id && player.isPlaying {
-                                            Image(systemName: "waveform")
-                                                .foregroundStyle(Ink.signal)
-                                        }
-                                    }
-                                    .padding(8)
-                                    .background(player.currentTrack.id == track.id ? Ink.coal : .clear,
-                                                in: RoundedRectangle(cornerRadius: 12))
+                        Strapline(text: "\(visibleTracks.count) songs · demo library")
+
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 12) {
+                                searchField
+                                favoritesFilter
+                            }
+                            .frame(minWidth: 440)
+                            VStack(alignment: .leading, spacing: 10) {
+                                searchField
+                                favoritesFilter
+                            }
+                        }
+
+                        if visibleTracks.isEmpty {
+                            ContentUnavailableView(
+                                favoritesOnly ? "No favorites yet" : "No results",
+                                systemImage: favoritesOnly ? "heart" : "magnifyingglass",
+                                description: Text(favoritesOnly ? "Tap a heart beside a song to save it here." : "Try another title, artist, or album.")
+                            )
+                            .foregroundStyle(Ink.grey)
+                            .frame(maxWidth: .infinity, minHeight: 220)
+                        } else {
+                            LazyVGrid(columns: gridColumns(width: geo.size.width), spacing: 8) {
+                                ForEach(visibleTracks) { track in
+                                    trackRow(track)
                                 }
-                                .buttonStyle(.plain)
                             }
                         }
                         .padding(.bottom, 100)
@@ -67,6 +72,91 @@ struct LibraryView: View {
             }
         }
         .background(Ink.black)
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Ink.grey)
+            TextField("Search songs, artists, albums", text: $query)
+                .font(AETHERFont.body(15))
+                .foregroundStyle(.white)
+                .tint(.white)
+                .autocorrectionDisabled()
+            if !query.isEmpty {
+                Button { query = "" } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(Ink.grey)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear search")
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity, minHeight: 48)
+        .background(Ink.coal, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Ink.hairline, lineWidth: 1))
+    }
+
+    private var favoritesFilter: some View {
+        Button { favoritesOnly.toggle() } label: {
+            Label("Favorites", systemImage: favoritesOnly ? "heart.fill" : "heart")
+                .font(AETHERFont.label(11))
+                .foregroundStyle(favoritesOnly ? Ink.signal : .white)
+                .padding(.horizontal, 14)
+                .frame(height: 48)
+                .background(Ink.coal, in: RoundedRectangle(cornerRadius: 14))
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Ink.hairline, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(favoritesOnly ? "Show all songs" : "Show favorite songs")
+    }
+
+    private func trackRow(_ track: Track) -> some View {
+        HStack(spacing: 4) {
+            Button {
+                player.play(track: track)
+                onOpenNowPlaying()
+            } label: {
+                HStack(spacing: 12) {
+                    cover(asset: track.artwork.url(px: 200) ?? "statue-hera")
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(track.title)
+                            .font(AETHERFont.body(15))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                        Text(track.artistLine)
+                            .font(AETHERFont.meta(12))
+                            .foregroundStyle(Ink.grey)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
+                    Text(timeString(track.durationMs))
+                        .font(AETHERFont.micro(9))
+                        .foregroundStyle(Ink.dim)
+                    if player.currentTrack.id == track.id && player.isPlaying {
+                        Image(systemName: "waveform")
+                            .foregroundStyle(Ink.signal)
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens the demo player")
+
+            Button { favorites.toggle(track) } label: {
+                Image(systemName: favorites.contains(track) ? "heart.fill" : "heart")
+                    .font(.system(size: 16))
+                    .foregroundStyle(favorites.contains(track) ? Ink.signal : Ink.grey)
+                    .frame(width: 40, height: 48)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(favorites.contains(track) ? "Remove from favorites" : "Add to favorites")
+        }
+        .padding(.leading, 8)
+        .padding(.trailing, 4)
+        .padding(.vertical, 4)
+        .background(player.currentTrack.id == track.id ? Ink.coal : .clear,
+                    in: RoundedRectangle(cornerRadius: 12))
     }
 
     private func cover(asset: String) -> some View {
@@ -80,7 +170,6 @@ struct LibraryView: View {
     }
 
     private func gridColumns(width: CGFloat) -> [GridItem] {
-        // Library rows stay single-column until very wide, then two columns.
         width >= 900 ? [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
                      : [GridItem(.flexible(), spacing: 8)]
     }

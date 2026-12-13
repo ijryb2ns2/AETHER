@@ -7,6 +7,7 @@ import SwiftUI
 struct AETHERApp: App {
     @StateObject private var player = FakePlayer()
     @StateObject private var youtubeAccount = YouTubeMusicAccount()
+    @StateObject private var favorites = FavoriteTracks()
 
     init() {
         AETHERFont.registerBundledFonts()
@@ -17,6 +18,7 @@ struct AETHERApp: App {
             ContentView()
                 .environmentObject(player)
                 .environmentObject(youtubeAccount)
+                .environmentObject(favorites)
                 .preferredColorScheme(.dark)
         }
     }

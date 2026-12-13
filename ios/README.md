@@ -8,6 +8,11 @@ was modified.
   AETHER does not extract, download, or play YouTube audio. The user can open a
   returned playlist in the official YouTube Music app; native playback is still
   a separate phase. Existing artwork and demo tracks remain local fake data.
+  The Library search and favorites operate on those demo tracks; favorites are
+  stored only on-device. Lyrics use an honest unavailable state until a licensed
+  lyrics source exists. Shuffle/repeat-one and the Video/Cast/Keep actions now
+  respond, with Video handing off to YouTube Music search, Cast explaining its
+  current limitation, and Keep saving a local favorite.
 - **Style:** pure black, one glass, halftone — after `core/designsystem`
   (`Tokens.kt` / `Type.kt` / `ClockDial` / `DotMorph` ideas). The sidebar toggle
   lives beside the page title (no empty navigation-bar strip); the Listen masthead

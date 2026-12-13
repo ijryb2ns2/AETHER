@@ -37,7 +37,14 @@ final class FakePlayer: ObservableObject {
         isPlaying ? startTimer() : stopTimer()
     }
     func next() {
-        state.next(tracks: tracks)
+        if state.shuffle && tracks.count > 1 {
+            let candidates = tracks.indices.filter { $0 != state.trackIndex }
+            state.trackIndex = candidates.randomElement() ?? state.trackIndex
+            state.positionMs = 0
+            state.status = .playing
+        } else {
+            state.next(tracks: tracks)
+        }
         currentTrack = tracks[state.trackIndex]
         state.durationMsForProgress = currentTrack.durationMs
         startTimer()
@@ -62,7 +69,13 @@ final class FakePlayer: ObservableObject {
         timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             guard let self else { return }
             let ended = self.state.tick(dtMs: 250, durationMs: self.currentTrack.durationMs)
-            if ended { self.next() }
+            if ended {
+                if self.state.repeatMode == .one {
+                    self.state.status = .playing
+                } else {
+                    self.next()
+                }
+            }
             self.objectWillChange.send()
         }
     }

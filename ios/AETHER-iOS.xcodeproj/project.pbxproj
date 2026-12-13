@@ -15,11 +15,13 @@
 		898C2EFFE761E0140C5024BD /* HalftoneView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78889F5E0248DE762A2AAA3D /* HalftoneView.swift */; };
 		6B71CE43C8E60A8CF5538672 /* Ink.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDBB471CA00A6476278A7F0F /* Ink.swift */; };
 		A156CE44A6794E1738B5BECF /* FakePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F116B59D85E85187B94143D /* FakePlayer.swift */; };
+		96174A2908E883F45ED02550 /* FavoriteTracks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AE11ED438F572772B6B69E8 /* FavoriteTracks.swift */; };
 		AB9EB5A1518451DCCB70F976 /* YouTubeMusicAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1228A30E4E6D7E80BE413A94 /* YouTubeMusicAccount.swift */; };
 		616ECFD87AEC7247A9912ABB /* ElegantClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDEF140EB92F31C1CF51C8A6 /* ElegantClock.swift */; };
 		C787BD272DCE0EF89D0D4F14 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5D27E2CF7A0831A6E9A1B2F /* HomeView.swift */; };
 		C16A98B8A5D2F427C488900C /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AD46819D2A4D6E0606A2BB5 /* LibraryView.swift */; };
 		E0F6D6B77E9DC68A6294F1A1 /* LicenseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CC91BBCC55A1AC7A3982D73 /* LicenseView.swift */; };
+		7C23F86F95AAC49111299917 /* LyricsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE2547460D72AA7055359470 /* LyricsView.swift */; };
 		53EC2F77E9FAD20F09DEBC8D /* MiniPlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D54D2233B97C942E7A479CD /* MiniPlayerView.swift */; };
 		A89FC224CF9B92D8A5DB0C8D /* NowPlayingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D5EAD251BE110C12059B865 /* NowPlayingView.swift */; };
 		9D8ACE6980C67D9395AC939F /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 614E1BD99292233225650C45 /* SettingsView.swift */; };
@@ -52,11 +54,13 @@
 		78889F5E0248DE762A2AAA3D /* HalftoneView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HalftoneView.swift; sourceTree = "<group>"; };
 		CDBB471CA00A6476278A7F0F /* Ink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Ink.swift; sourceTree = "<group>"; };
 		7F116B59D85E85187B94143D /* FakePlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FakePlayer.swift; sourceTree = "<group>"; };
+		7AE11ED438F572772B6B69E8 /* FavoriteTracks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoriteTracks.swift; sourceTree = "<group>"; };
 		1228A30E4E6D7E80BE413A94 /* YouTubeMusicAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubeMusicAccount.swift; sourceTree = "<group>"; };
 		BDEF140EB92F31C1CF51C8A6 /* ElegantClock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ElegantClock.swift; sourceTree = "<group>"; };
 		E5D27E2CF7A0831A6E9A1B2F /* HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeView.swift; sourceTree = "<group>"; };
 		3AD46819D2A4D6E0606A2BB5 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
 		9CC91BBCC55A1AC7A3982D73 /* LicenseView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LicenseView.swift; sourceTree = "<group>"; };
+		FE2547460D72AA7055359470 /* LyricsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsView.swift; sourceTree = "<group>"; };
 		6D54D2233B97C942E7A479CD /* MiniPlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiniPlayerView.swift; sourceTree = "<group>"; };
 		9D5EAD251BE110C12059B865 /* NowPlayingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingView.swift; sourceTree = "<group>"; };
 		614E1BD99292233225650C45 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
@@ -154,6 +158,7 @@
 				E5D27E2CF7A0831A6E9A1B2F /* HomeView.swift */,
 				3AD46819D2A4D6E0606A2BB5 /* LibraryView.swift */,
 				9CC91BBCC55A1AC7A3982D73 /* LicenseView.swift */,
+				FE2547460D72AA7055359470 /* LyricsView.swift */,
 				6D54D2233B97C942E7A479CD /* MiniPlayerView.swift */,
 				9D5EAD251BE110C12059B865 /* NowPlayingView.swift */,
 				614E1BD99292233225650C45 /* SettingsView.swift */,
@@ -165,6 +170,7 @@
 			isa = PBXGroup;
 			children = (
 				7F116B59D85E85187B94143D /* FakePlayer.swift */,
+				7AE11ED438F572772B6B69E8 /* FavoriteTracks.swift */,
 			);
 			path = Player;
 			sourceTree = "<group>";
@@ -299,11 +305,13 @@
 				898C2EFFE761E0140C5024BD /* HalftoneView.swift in Sources */,
 				6B71CE43C8E60A8CF5538672 /* Ink.swift in Sources */,
 				A156CE44A6794E1738B5BECF /* FakePlayer.swift in Sources */,
+				96174A2908E883F45ED02550 /* FavoriteTracks.swift in Sources */,
 				AB9EB5A1518451DCCB70F976 /* YouTubeMusicAccount.swift in Sources */,
 				616ECFD87AEC7247A9912ABB /* ElegantClock.swift in Sources */,
 				C787BD272DCE0EF89D0D4F14 /* HomeView.swift in Sources */,
 				C16A98B8A5D2F427C488900C /* LibraryView.swift in Sources */,
 				E0F6D6B77E9DC68A6294F1A1 /* LicenseView.swift in Sources */,
+				7C23F86F95AAC49111299917 /* LyricsView.swift in Sources */,
 				53EC2F77E9FAD20F09DEBC8D /* MiniPlayerView.swift in Sources */,
 				A89FC224CF9B92D8A5DB0C8D /* NowPlayingView.swift in Sources */,
 				9D8ACE6980C67D9395AC939F /* SettingsView.swift in Sources */,

@@ -14,7 +14,10 @@ import UIKit
 
 struct NowPlayingView: View {
     @EnvironmentObject var player: FakePlayer
+    @EnvironmentObject private var favorites: FavoriteTracks
     @State private var queueCollapsed = false
+    @State private var showLyrics = false
+    @State private var showCastInfo = false
     var onClose: () -> Void = {}
 
     var body: some View {
@@ -35,6 +38,17 @@ struct NowPlayingView: View {
         }
         .background(Ink.black)
         .statusBarHidden(true)
+        .sheet(isPresented: $showLyrics) {
+            LyricsView(track: player.currentTrack)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Ink.black)
+        }
+        .alert("Casting isn’t available yet", isPresented: $showCastInfo) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("AETHER can open playlists in YouTube Music, but does not control Cast devices in this version.")
+        }
     }
 
     // MARK: - Narrow: cover top, controls bottom
@@ -222,13 +236,24 @@ struct NowPlayingView: View {
                 .buttonStyle(.plain)
             }
             HStack(spacing: compact ? 10 : 24) {
-                Label("Lyrics", systemImage: "text.quote")
-                Label("Video", systemImage: "play.rectangle")
-                Label("Cast", systemImage: "tv")
-                Label("Keep", systemImage: "arrow.down.circle")
+                Button { showLyrics = true } label: {
+                    Label("Lyrics", systemImage: "text.quote")
+                }
+                Button(action: openCurrentTrackInYouTubeMusic) {
+                    Label("Video", systemImage: "play.rectangle")
+                }
+                Button { showCastInfo = true } label: {
+                    Label("Cast", systemImage: "tv")
+                }
+                Button { favorites.toggle(player.currentTrack) } label: {
+                    Label(favorites.contains(player.currentTrack) ? "Saved" : "Keep",
+                          systemImage: favorites.contains(player.currentTrack) ? "heart.fill" : "heart")
+                }
             }
+            .buttonStyle(.plain)
             .font(AETHERFont.label(compact ? 8 : 9))
             .foregroundStyle(Ink.grey)
+            .labelStyle(.titleAndIcon)
         }
     }
 
@@ -266,6 +291,14 @@ struct NowPlayingView: View {
         }
         .padding(16)
         .glass(cornerRadius: 20)
+    }
+
+    private func openCurrentTrackInYouTubeMusic() {
+        var components = URLComponents(string: "https://music.youtube.com/search")
+        components?.queryItems = [URLQueryItem(
+            name: "q", value: "\(player.currentTrack.title) \(player.currentTrack.artistLine)"
+        )]
+        if let url = components?.url { UIApplication.shared.open(url) }
     }
 
     private var queuedTracks: [Track] {

@@ -26,6 +26,7 @@ enum RootTab: String, Hashable, CaseIterable {
 
 struct ContentView: View {
     @EnvironmentObject var player: FakePlayer
+    @EnvironmentObject private var favorites: FavoriteTracks
     @State private var selection: RootTab? = .listen
     @State private var showNowPlaying = false
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
@@ -80,6 +81,7 @@ struct ContentView: View {
         .fullScreenCover(isPresented: $showNowPlaying) {
             NowPlayingView(onClose: { showNowPlaying = false })
                 .environmentObject(player)
+                .environmentObject(favorites)
                 .statusBarHidden(true)
         }
     }
