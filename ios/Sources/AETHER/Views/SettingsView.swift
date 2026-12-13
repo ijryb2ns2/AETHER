@@ -135,35 +135,7 @@ struct SettingsView: View {
                     .foregroundStyle(Ink.dim)
                 LazyVStack(spacing: 8) {
                     ForEach(youtube.playlists) { playlist in
-                        Button { youtube.openInYouTubeMusic(playlist) } label: {
-                            HStack(spacing: 12) {
-                                AsyncImage(url: playlist.artworkURL) { image in
-                                    image.resizable().scaledToFill()
-                                } placeholder: {
-                                    RoundedRectangle(cornerRadius: 8).fill(Ink.coal)
-                                        .overlay(Image(systemName: "music.note.list").foregroundStyle(Ink.grey))
-                                }
-                                .frame(width: 56, height: 56)
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(playlist.title)
-                                        .font(AETHERFont.body(15))
-                                        .foregroundStyle(.white)
-                                        .lineLimit(1)
-                                    Text("\(playlist.itemCount) videos · \(playlist.subtitle)")
-                                        .font(AETHERFont.meta(11))
-                                        .foregroundStyle(Ink.grey)
-                                        .lineLimit(1)
-                                }
-                                Spacer(minLength: 4)
-                                Image(systemName: "arrow.up.right.square")
-                                    .foregroundStyle(Ink.grey)
-                            }
-                            .padding(8)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityHint("Opens this playlist in YouTube Music")
+                        playlistRow(playlist)
                     }
                 }
             }
@@ -172,6 +144,71 @@ struct SettingsView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Ink.coal.opacity(0.55), in: RoundedRectangle(cornerRadius: 18))
         .overlay(RoundedRectangle(cornerRadius: 18).stroke(Ink.hairline, lineWidth: 1))
+    }
+
+    private func playlistRow(_ playlist: YouTubePlaylist) -> some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Button { Task { await youtube.togglePlaylist(playlist) } } label: {
+                    HStack(spacing: 10) {
+                        AsyncImage(url: playlist.artworkURL) { $0.resizable().scaledToFill() } placeholder: {
+                            RoundedRectangle(cornerRadius: 8).fill(Ink.coal)
+                                .overlay(Image(systemName: "music.note.list").foregroundStyle(Ink.grey))
+                        }
+                        .frame(width: 52, height: 52).clipShape(RoundedRectangle(cornerRadius: 8))
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(playlist.title).font(AETHERFont.body(15)).foregroundStyle(.white).lineLimit(1)
+                            Text("\(playlist.itemCount) videos · \(playlist.subtitle)")
+                                .font(AETHERFont.meta(11)).foregroundStyle(Ink.grey).lineLimit(1)
+                        }
+                        Spacer(minLength: 2)
+                        Image(systemName: youtube.selectedPlaylistID == playlist.id ? "chevron.up" : "chevron.down")
+                            .foregroundStyle(Ink.grey)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                Button { youtube.openInYouTubeMusic(playlist) } label: {
+                    Image(systemName: "arrow.up.right.square").foregroundStyle(Ink.grey).frame(width: 40, height: 48)
+                }
+                .buttonStyle(.plain).accessibilityLabel("Open playlist in YouTube Music")
+            }
+
+            if youtube.selectedPlaylistID == playlist.id {
+                if youtube.loadingPlaylistIDs.contains(playlist.id) {
+                    ProgressView("Loading playlist…").tint(.white).frame(maxWidth: .infinity, alignment: .leading)
+                } else if let message = youtube.playlistErrors[playlist.id] {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(message).font(AETHERFont.meta(11)).foregroundStyle(Ink.signal)
+                        Button("Try again") { Task { await youtube.loadPlaylist(playlist) } }
+                            .font(AETHERFont.meta(12)).tint(.white)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    ForEach(youtube.videosByPlaylist[playlist.id] ?? []) { video in
+                        Button { youtube.openInYouTubeMusic(video) } label: {
+                            HStack(spacing: 10) {
+                                AsyncImage(url: video.artworkURL) { $0.resizable().scaledToFill() } placeholder: {
+                                    RoundedRectangle(cornerRadius: 6).fill(Ink.coal)
+                                        .overlay(Image(systemName: "music.note").foregroundStyle(Ink.grey))
+                                }
+                                .frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 6))
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(video.title).font(AETHERFont.body(13)).foregroundStyle(.white).lineLimit(2)
+                                    Text(video.channelTitle).font(AETHERFont.meta(10)).foregroundStyle(Ink.grey).lineLimit(1)
+                                }
+                                Spacer(minLength: 2)
+                                Image(systemName: "arrow.up.right").font(.system(size: 11)).foregroundStyle(Ink.dim)
+                            }
+                            .padding(.vertical, 4).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .padding(8)
+        .background(Ink.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 12))
     }
 
     private static var activeWindow: UIWindow? {

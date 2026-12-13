@@ -43,10 +43,11 @@ was modified.
 
 The Settings tab uses Google OAuth (authorization code + PKCE) and the official
 YouTube Data API read-only scope to list the signed-in account's playlists and
-video counts. It stores only the refresh token in iOS Keychain; access tokens
-stay in memory. Selecting a playlist hands off to `music.youtube.com`. This is
-metadata integration only—not a YouTube Music audio/player API, and it may not
-include every personalized Music mix or item in a user's library.
+load their visible video/song metadata on demand. Each item can be opened in
+`music.youtube.com`. It stores only the refresh token in iOS Keychain; access
+tokens stay in memory. This is metadata integration only—not a YouTube Music
+audio/player API, and it may not include every personalized Music mix, liked
+song collection, or item in a user's library.
 
 Before sign-in can work, configure your own Google Cloud project:
 

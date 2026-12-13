@@ -10,6 +10,21 @@ import Foundation
 import Security
 import UIKit
 
+struct YouTubePlaylistVideo: Identifiable, Hashable {
+    let id: String
+    let title: String
+    let channelTitle: String
+    let thumbnails: YouTubePlaylist.Thumbnails?
+
+    var artworkURL: URL? {
+        [thumbnails?.maxres?.url, thumbnails?.high?.url,
+         thumbnails?.medium?.url, thumbnails?.defaultImage?.url]
+            .compactMap { $0 }
+            .compactMap(URL.init(string:))
+            .first
+    }
+}
+
 struct YouTubePlaylist: Identifiable, Decodable, Hashable {
     let id: String
     let snippet: Snippet
@@ -51,6 +66,10 @@ final class YouTubeMusicAccount: ObservableObject {
     @Published private(set) var isConnected = false
     @Published private(set) var accountEmail: String?
     @Published private(set) var playlists: [YouTubePlaylist] = []
+    @Published private(set) var selectedPlaylistID: String?
+    @Published private(set) var videosByPlaylist: [String: [YouTubePlaylistVideo]] = [:]
+    @Published private(set) var loadingPlaylistIDs: Set<String> = []
+    @Published private(set) var playlistErrors: [String: String] = [:]
     @Published private(set) var isLoading = false
     @Published private(set) var errorMessage: String?
 
@@ -119,6 +138,9 @@ final class YouTubeMusicAccount: ObservableObject {
         isConnected = false
         accountEmail = nil
         playlists = []
+        selectedPlaylistID = nil
+        videosByPlaylist = [:]
+        playlistErrors = [:]
         errorMessage = nil
     }
 
@@ -130,15 +152,50 @@ final class YouTubeMusicAccount: ObservableObject {
         do {
             let accessToken = try await freshAccessToken()
             playlists = try await fetchPlaylists(accessToken: accessToken)
+            videosByPlaylist = [:]
+            playlistErrors = [:]
+            selectedPlaylistID = nil
             isConnected = true
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
+    func togglePlaylist(_ playlist: YouTubePlaylist) async {
+        if selectedPlaylistID == playlist.id {
+            selectedPlaylistID = nil
+        } else {
+            selectedPlaylistID = playlist.id
+            await loadPlaylist(playlist)
+        }
+    }
+
+    func loadPlaylist(_ playlist: YouTubePlaylist) async {
+        guard videosByPlaylist[playlist.id] == nil,
+              !loadingPlaylistIDs.contains(playlist.id) else { return }
+        loadingPlaylistIDs.insert(playlist.id)
+        playlistErrors[playlist.id] = nil
+        defer { loadingPlaylistIDs.remove(playlist.id) }
+        do {
+            let accessToken = try await freshAccessToken()
+            videosByPlaylist[playlist.id] = try await fetchPlaylistVideos(
+                playlistID: playlist.id, accessToken: accessToken
+            )
+        } catch {
+            playlistErrors[playlist.id] = error.localizedDescription
+        }
+    }
+
     func openInYouTubeMusic(_ playlist: YouTubePlaylist) {
-        guard let url = URL(string: "https://music.youtube.com/playlist?list=\(playlist.id)") else { return }
-        UIApplication.shared.open(url)
+        var components = URLComponents(string: "https://music.youtube.com/playlist")
+        components?.queryItems = [URLQueryItem(name: "list", value: playlist.id)]
+        if let url = components?.url { UIApplication.shared.open(url) }
+    }
+
+    func openInYouTubeMusic(_ video: YouTubePlaylistVideo) {
+        var components = URLComponents(string: "https://music.youtube.com/watch")
+        components?.queryItems = [URLQueryItem(name: "v", value: video.id)]
+        if let url = components?.url { UIApplication.shared.open(url) }
     }
 
     private func refreshAccount(accessToken: String? = nil) async throws {
@@ -210,17 +267,55 @@ final class YouTubeMusicAccount: ObservableObject {
     }
 
     private func fetchPlaylists(accessToken: String) async throws -> [YouTubePlaylist] {
-        var components = URLComponents(string: "https://www.googleapis.com/youtube/v3/playlists")!
-        components.queryItems = [
-            URLQueryItem(name: "part", value: "snippet,contentDetails"),
-            URLQueryItem(name: "mine", value: "true"),
-            URLQueryItem(name: "maxResults", value: "50")
-        ]
-        var request = URLRequest(url: components.url!)
-        request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
-        let (data, response) = try await session.data(for: request)
-        try Self.validate(response, data: data)
-        return try JSONDecoder().decode(PlaylistResponse.self, from: data).items
+        var all: [YouTubePlaylist] = []
+        var pageToken: String?
+        repeat {
+            var components = URLComponents(string: "https://www.googleapis.com/youtube/v3/playlists")!
+            components.queryItems = [
+                URLQueryItem(name: "part", value: "snippet,contentDetails"),
+                URLQueryItem(name: "mine", value: "true"),
+                URLQueryItem(name: "maxResults", value: "50")
+            ]
+            if let pageToken { components.queryItems?.append(URLQueryItem(name: "pageToken", value: pageToken)) }
+            var request = URLRequest(url: components.url!)
+            request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+            let (data, response) = try await session.data(for: request)
+            try Self.validate(response, data: data)
+            let page = try JSONDecoder().decode(PlaylistResponse.self, from: data)
+            all.append(contentsOf: page.items)
+            pageToken = page.nextPageToken
+        } while pageToken != nil
+        return all
+    }
+
+    private func fetchPlaylistVideos(playlistID: String, accessToken: String) async throws -> [YouTubePlaylistVideo] {
+        var all: [YouTubePlaylistVideo] = []
+        var pageToken: String?
+        repeat {
+            var components = URLComponents(string: "https://www.googleapis.com/youtube/v3/playlistItems")!
+            components.queryItems = [
+                URLQueryItem(name: "part", value: "snippet,contentDetails"),
+                URLQueryItem(name: "playlistId", value: playlistID),
+                URLQueryItem(name: "maxResults", value: "50")
+            ]
+            if let pageToken { components.queryItems?.append(URLQueryItem(name: "pageToken", value: pageToken)) }
+            var request = URLRequest(url: components.url!)
+            request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
+            let (data, response) = try await session.data(for: request)
+            try Self.validate(response, data: data)
+            let page = try JSONDecoder().decode(PlaylistItemsResponse.self, from: data)
+            all.append(contentsOf: page.items.compactMap { item in
+                guard let id = item.snippet.resourceId?.videoId else { return nil }
+                return YouTubePlaylistVideo(
+                    id: id,
+                    title: item.snippet.title,
+                    channelTitle: item.snippet.videoOwnerChannelTitle ?? item.snippet.channelTitle ?? "YouTube",
+                    thumbnails: item.snippet.thumbnails
+                )
+            })
+            pageToken = page.nextPageToken
+        } while pageToken != nil
+        return all
     }
 
     private static func validate(_ response: URLResponse, data: Data) throws {
@@ -257,7 +352,25 @@ final class YouTubeMusicAccount: ObservableObject {
         }
     }
     private struct UserProfile: Decodable { let email: String? }
-    private struct PlaylistResponse: Decodable { let items: [YouTubePlaylist] }
+    private struct PlaylistResponse: Decodable {
+        let items: [YouTubePlaylist]
+        let nextPageToken: String?
+    }
+    private struct PlaylistItemsResponse: Decodable {
+        let items: [PlaylistItem]
+        let nextPageToken: String?
+    }
+    private struct PlaylistItem: Decodable {
+        let snippet: Snippet
+        struct Snippet: Decodable {
+            let title: String
+            let channelTitle: String?
+            let videoOwnerChannelTitle: String?
+            let thumbnails: YouTubePlaylist.Thumbnails?
+            let resourceId: ResourceID?
+        }
+        struct ResourceID: Decodable { let videoId: String? }
+    }
     private struct APIErrorEnvelope: Decodable {
         struct APIError: Decodable { let message: String }
         let error: APIError
