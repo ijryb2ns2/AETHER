@@ -15,7 +15,7 @@ enum AETHERFont {
         for file in files {
             guard let url = Bundle.main.url(forResource: file, withExtension: "ttf") else { continue }
             var error: Unmanaged<CFError>?
-            CTFontManagerRegisterGraphicsFont(url as CFURL, &error)
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, &error)
         }
     }
 
