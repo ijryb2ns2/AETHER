@@ -5,11 +5,12 @@
 import SwiftUI
 
 enum RootTab: String, Hashable, CaseIterable {
-    case listen, library, about
+    case listen, library, settings, about
     var title: String {
         switch self {
         case .listen: return "Listen"
         case .library: return "Library"
+        case .settings: return "Settings"
         case .about: return "About"
         }
     }
@@ -17,6 +18,7 @@ enum RootTab: String, Hashable, CaseIterable {
         switch self {
         case .listen: return "waveform"
         case .library: return "music.note.list"
+        case .settings: return "gearshape"
         case .about: return "info.circle"
         }
     }
@@ -52,6 +54,9 @@ struct ContentView: View {
                     LibraryView(onOpenNowPlaying: { showNowPlaying = true },
                                 sidebarExpanded: sidebarExpanded,
                                 onToggleSidebar: toggleSidebar)
+                } else if selection == .settings {
+                    SettingsView(sidebarExpanded: sidebarExpanded,
+                                 onToggleSidebar: toggleSidebar)
                 } else if selection == .about {
                     LicenseView(sidebarExpanded: sidebarExpanded,
                                 onToggleSidebar: toggleSidebar)
