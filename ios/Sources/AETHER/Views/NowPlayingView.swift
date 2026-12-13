@@ -14,6 +14,7 @@ import UIKit
 
 struct NowPlayingView: View {
     @EnvironmentObject var player: FakePlayer
+    @State private var queueCollapsed = false
     var onClose: () -> Void = {}
 
     var body: some View {
@@ -33,6 +34,7 @@ struct NowPlayingView: View {
             .background(Ink.black)
         }
         .background(Ink.black)
+        .statusBarHidden(true)
     }
 
     // MARK: - Narrow: cover top, controls bottom
@@ -41,14 +43,15 @@ struct NowPlayingView: View {
         let cover = NowPlayingLayout.stackedCoverSize(width: width, height: height)
         return ScrollView {
             VStack(spacing: 16) {
-                header
-                coverView(size: CGFloat(cover))
+                header()
+                coverView(width: CGFloat(cover))
                 titleBlock
                 ClockDial(progress: player.progress) { player.seek(fraction: $0) }
                     .frame(height: 180)
                     .padding(.horizontal, 24)
                 timeRow
-                controls
+                controls()
+                    .padding(.vertical, 12)
                 Strapline(text: "Fake data — no audio yet")
                     .padding(.top, 8)
             }
@@ -60,24 +63,51 @@ struct NowPlayingView: View {
     // MARK: - Wide: cover | controls | queue/lyrics
 
     private func columns(width: Double, height: Double) -> some View {
-        let cover = NowPlayingLayout.columnsCoverSize(width: width, height: height)
-        return HStack(alignment: .top, spacing: 32) {
+        let sidebarAvailable = NowPlayingLayout.showsSideColumn(width: width, height: height)
+        let showSideColumn = sidebarAvailable && !queueCollapsed
+        let columnWidth = NowPlayingLayout.columnsMainColumnWidth(
+            width: width, sideColumn: showSideColumn
+        )
+        let artworkWidth = NowPlayingLayout.columnsArtworkWidth(
+            width: width, sideColumn: showSideColumn
+        )
+        let artworkHeight = NowPlayingLayout.columnsArtworkHeight(
+            width: width, height: height, sideColumn: showSideColumn
+        )
+        // Drop the dial toward the transport row on tall layouts, while keeping
+        // a small-window guard so the dial and controls never overlap.
+        let clockDrop = min(56, max(0, (artworkHeight - 380) * 0.15))
+        return HStack(alignment: .top, spacing: CGFloat(NowPlayingLayout.columnsGap)) {
+            // Portrait album art and the transparent control canvas use equal main-column widths.
             VStack(spacing: 16) {
-                header
-                coverView(size: CGFloat(cover))
+                header(showQueueToggle: sidebarAvailable)
+                coverView(width: CGFloat(artworkWidth), height: CGFloat(artworkHeight))
                 titleBlock
             }
-            .frame(width: CGFloat(cover) + 8)
-            VStack(spacing: 12) {
+            .frame(width: CGFloat(columnWidth))
+
+            VStack(spacing: 0) {
                 ClockDial(progress: player.progress) { player.seek(fraction: $0) }
-                    .frame(height: 220)
+                    .frame(height: CGFloat(min(artworkWidth * 0.62, 360)))
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, CGFloat(clockDrop))
                 timeRow
-                controls
+                    .padding(.top, 12)
                 Strapline(text: "Fake data — no audio yet")
+                    .padding(.top, 12)
+                Spacer(minLength: 24)
+                controls(compact: columnWidth < 440)
+                    .padding(.bottom, 12)
             }
-            .frame(maxWidth: .infinity)
-            sideColumn
-                .frame(width: 300)
+            // No separate glass card: the dial and transport controls float on
+            // the same black canvas instead of a mismatched grey rectangle.
+            .frame(width: CGFloat(columnWidth), height: CGFloat(artworkHeight))
+            // Align the control column with the portrait artwork below its header.
+            .padding(.top, 60)
+
+            if showSideColumn {
+                sideColumn.frame(width: CGFloat(NowPlayingLayout.sideColumnWidth))
+            }
         }
         .padding(.horizontal, Ink.edgePadding)
         .padding(.vertical, 16)
@@ -85,7 +115,7 @@ struct NowPlayingView: View {
 
     // MARK: - Shared parts
 
-    private var header: some View {
+    private func header(showQueueToggle: Bool = false) -> some View {
         HStack {
             Button(action: onClose) {
                 Image(systemName: "chevron.down")
@@ -96,20 +126,35 @@ struct NowPlayingView: View {
             Spacer()
             Strapline(text: "Now Playing")
             Spacer()
-            Image(systemName: "ellipsis")
-                .foregroundStyle(.white)
-                .padding(10)
-                .glass(cornerRadius: 20)
+            HStack(spacing: 8) {
+                if showQueueToggle {
+                    Button {
+                        withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) {
+                            queueCollapsed.toggle()
+                        }
+                    } label: {
+                        Image(systemName: queueCollapsed ? "sidebar.right" : "sidebar.left")
+                            .foregroundStyle(.white)
+                            .padding(10)
+                            .glass(cornerRadius: 20)
+                    }
+                    .accessibilityLabel(queueCollapsed ? "Show Up Next" : "Hide Up Next")
+                }
+                Image(systemName: "ellipsis")
+                    .foregroundStyle(.white)
+                    .padding(10)
+                    .glass(cornerRadius: 20)
+            }
         }
     }
 
-    private func coverView(size: CGFloat) -> some View {
+    private func coverView(width: CGFloat, height: CGFloat? = nil) -> some View {
         Group {
             if let img = UIImage(named: player.currentTrack.artwork.url(px: 800) ?? "statue-hera") {
                 Image(uiImage: img).resizable().scaledToFill()
             } else { Ink.coal }
         }
-        .frame(width: size, height: size)
+        .frame(width: width, height: height ?? width)
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(Ink.hairline, lineWidth: 1))
         .shadow(color: .black.opacity(0.6), radius: 24, y: 12)
@@ -148,40 +193,43 @@ struct NowPlayingView: View {
         .padding(.horizontal, 4)
     }
 
-    private var controls: some View {
+    private func controls(compact: Bool = false) -> some View {
         VStack(spacing: 14) {
-            HStack(spacing: 36) {
+            HStack(spacing: compact ? 20 : 36) {
                 Button { player.toggleShuffle() } label: {
                     Image(systemName: "shuffle")
                         .foregroundStyle(player.state.shuffle ? Ink.signal : Ink.grey)
                 }
+                .buttonStyle(.plain)
                 Button { player.previous() } label: {
                     Image(systemName: "backward.fill").font(.title2).foregroundStyle(.white)
                 }
+                .buttonStyle(.plain)
                 Button { player.toggle() } label: {
                     Image(systemName: player.isPlaying ? "pause.circle.fill" : "play.circle.fill")
                         .font(.system(size: 56))
                         .foregroundStyle(.white)
                 }
+                .buttonStyle(.plain)
                 Button { player.next() } label: {
                     Image(systemName: "forward.fill").font(.title2).foregroundStyle(.white)
                 }
+                .buttonStyle(.plain)
                 Button { player.cycleRepeat() } label: {
                     Image(systemName: player.state.repeatMode == .one ? "repeat.1" : "repeat")
                         .foregroundStyle(player.state.repeatMode == .off ? Ink.grey : Ink.signal)
                 }
+                .buttonStyle(.plain)
             }
-            HStack(spacing: 24) {
+            HStack(spacing: compact ? 10 : 24) {
                 Label("Lyrics", systemImage: "text.quote")
                 Label("Video", systemImage: "play.rectangle")
                 Label("Cast", systemImage: "tv")
                 Label("Keep", systemImage: "arrow.down.circle")
             }
-            .font(AETHERFont.label(9))
+            .font(AETHERFont.label(compact ? 8 : 9))
             .foregroundStyle(Ink.grey)
         }
-        .padding(.vertical, 12)
-        .glass(cornerRadius: 28)
     }
 
     private var sideColumn: some View {

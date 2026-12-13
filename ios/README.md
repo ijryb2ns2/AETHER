@@ -7,11 +7,14 @@ was modified.
 - **Stage:** Phase 2a + 2b — hardcoded fake songs/images drive the UI.
   No YouTube Music, no downloads, no real audio (that is a later phase).
 - **Style:** pure black, one glass, halftone — after `core/designsystem`
-  (`Tokens.kt` / `Type.kt` / `ClockDial` / `DotMorph` ideas).
+  (`Tokens.kt` / `Type.kt` / `ClockDial` / `DotMorph` ideas). The sidebar toggle
+  lives beside the page title (no empty navigation-bar strip); the Listen masthead
+  shows a live Pinyon Script clock below “Listen” and above its strapline with a.m./p.m.; the app hides the iPad status bar
+  for an edge-to-edge canvas; the mini-player has no bright rim.
 - **Layout (2b):** decided by *available size only*
   (`AETHERCore.NowPlayingLayout`), never by device model or a hard
   portrait/landscape flag. Narrow → cover top / controls bottom;
-  wide-and-landscape-shaped → cover | controls | queue/lyrics.
+  wide-and-landscape-shaped → equal-size cover + playback deck; the queue/lyrics sidebar appears only when width ≥ 1100pt.
   Split-view and multitasking flow through the same rule.
 - **License:** GPL-3.0 (repo root `LICENSE`). See "Licenses" below.
 
@@ -49,14 +52,15 @@ xcodebuild -project AETHER-iOS.xcodeproj -scheme AETHER-iOS \
 ## iPad acceptance checklist (2b)
 
 1. **Portrait full-screen** — cover on top, dial + controls below, no clipping.
-2. **Landscape full-screen** — three columns: cover | dial+controls | Up next/lyrics.
+2. **Landscape full-screen** — album art keeps its 2:3 portrait proportion and expands into unused vertical space; the transparent playback-control area shares its column width. Tap the sidebar icon in the player header to collapse/restore Up Next; the portrait artwork and control area gain more room when it is hidden. Queue/lyrics remains available as a sidebar only at widths ≥ 1100pt; medium-width windows use two roomy columns.
 3. **Split-view 1/2 and 2/3** (drag the divider) — stays stacked, no overflow.
-4. **Slide Over / multitasking widths** — grid columns adapt (1→4 by width).
+4. **Slide Over / multitasking widths** — grid columns adapt (1→4 by width); the title-row sidebar control toggles the NavigationSplitView sidebar.
 5. Rotate the iPad — layout follows *size*, so a narrow landscape window
    correctly stays stacked instead of clipping into columns.
 
-Layout rule (`Sources/AETHERCore/Layout.swift`):
-columns iff `width >= 700 && width > height && height >= 500`.
+Layout rules (`Sources/AETHERCore/Layout.swift`):
+- `columns` iff `width >= 700 && width > height && height >= 600`.
+- Queue/lyrics sidebar iff columns mode and `width >= 1100`; otherwise album and playback deck get equal-width columns. The portrait artwork grows into the unused lower space; playback controls and Lyrics/Video/Cast/Keep sit lower, with the secondary-action row near the artwork's bottom edge. Controls stay on the black canvas with no contrasting grey panel or button fills.
 
 ## Build an unsigned IPA on GitHub, then install with Sideloadly
 

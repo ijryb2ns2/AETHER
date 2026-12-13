@@ -8,6 +8,8 @@ import UIKit
 struct LibraryView: View {
     @EnvironmentObject var player: FakePlayer
     var onOpenNowPlaying: () -> Void = {}
+    var sidebarExpanded = true
+    var onToggleSidebar: () -> Void = {}
 
     var body: some View {
         GeometryReader { geo in
@@ -15,10 +17,14 @@ struct LibraryView: View {
                 Ink.black
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
-                        Text("Library")
-                            .font(AETHERFont.monument(64))
-                            .foregroundStyle(.white)
-                            .padding(.top, 24)
+                        HStack(alignment: .center) {
+                            Text("Library")
+                                .font(AETHERFont.monument(64))
+                                .foregroundStyle(.white)
+                            Spacer()
+                            SidebarToggleButton(expanded: sidebarExpanded, action: onToggleSidebar)
+                        }
+                        .padding(.top, 24)
                         Strapline(text: "\(FakeLibrary.tracks.count) songs — fake data")
                         LazyVGrid(columns: gridColumns(width: geo.size.width), spacing: 8) {
                             ForEach(FakeLibrary.tracks) { track in

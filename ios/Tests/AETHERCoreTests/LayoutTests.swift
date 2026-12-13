@@ -29,13 +29,44 @@ final class LayoutTests: XCTestCase {
     }
     func testNarrowHeightStacksEvenIfWide() {
         XCTAssertEqual(NowPlayingLayout.mode(width: 1200, height: 400), .stacked)
+        XCTAssertEqual(NowPlayingLayout.mode(width: 1000, height: 550), .stacked)
     }
     func testCoverSizesArePositiveAndFit() {
         let s = NowPlayingLayout.stackedCoverSize(width: 820, height: 1180)
         XCTAssertGreaterThan(s, 120)
         XCTAssertLessThanOrEqual(s, 820 - 40)
-        let c = NowPlayingLayout.columnsCoverSize(width: 1180, height: 820)
-        XCTAssertGreaterThan(c, 160)
+        let artWidth = NowPlayingLayout.columnsArtworkWidth(width: 1180, sideColumn: true)
+        let artHeight = NowPlayingLayout.columnsArtworkHeight(width: 1180, height: 820, sideColumn: true)
+        XCTAssertGreaterThan(artWidth, 160)
+        XCTAssertGreaterThan(artHeight, artWidth)
+        XCTAssertLessThanOrEqual(artHeight, 820 - 220)
+    }
+    func testWideLayoutUsesPortraitArtworkAndEqualPlayerWidth() {
+        let width = 1180.0, height = 820.0
+        XCTAssertTrue(NowPlayingLayout.showsSideColumn(width: width, height: height))
+        let column = NowPlayingLayout.columnsMainColumnWidth(width: width, sideColumn: true)
+        let artWidth = NowPlayingLayout.columnsArtworkWidth(width: width, sideColumn: true)
+        let artHeight = NowPlayingLayout.columnsArtworkHeight(width: width, height: height, sideColumn: true)
+        XCTAssertEqual(artWidth, column - 16, accuracy: 0.001)
+        XCTAssertEqual(artHeight, min(artWidth * 1.5, height - 220), accuracy: 0.001)
+        XCTAssertGreaterThan(artHeight, artWidth)
+    }
+    func testMediumLandscapeHidesSidebarInsteadOfSqueezingPlayer() {
+        let width = 1024.0, height = 768.0
+        XCTAssertFalse(NowPlayingLayout.showsSideColumn(width: width, height: height))
+        let column = NowPlayingLayout.columnsMainColumnWidth(width: width, sideColumn: false)
+        let artWidth = NowPlayingLayout.columnsArtworkWidth(width: width, sideColumn: false)
+        let artHeight = NowPlayingLayout.columnsArtworkHeight(width: width, height: height, sideColumn: false)
+        XCTAssertEqual(artWidth, column - 16, accuracy: 0.001)
+        XCTAssertEqual(artHeight, height - 220, accuracy: 0.001)
+        XCTAssertGreaterThan(artHeight, artWidth)
+    }
+    func testQueueSidebarThresholdAndCollapseSpace() {
+        XCTAssertTrue(NowPlayingLayout.showsSideColumn(width: 1180, height: 820))
+        XCTAssertFalse(NowPlayingLayout.showsSideColumn(width: 1024, height: 768))
+        let withQueue = NowPlayingLayout.columnsMainColumnWidth(width: 1180, sideColumn: true)
+        let collapsed = NowPlayingLayout.columnsMainColumnWidth(width: 1180, sideColumn: false)
+        XCTAssertGreaterThan(collapsed, withQueue)
     }
     func testGridColumns() {
         XCTAssertEqual(GridLayout.columns(width: 400), 1)
