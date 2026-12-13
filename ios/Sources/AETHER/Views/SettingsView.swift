@@ -150,7 +150,7 @@ struct SettingsView: View {
                         .frame(width: 52, height: 52).clipShape(RoundedRectangle(cornerRadius: 8))
                         VStack(alignment: .leading, spacing: 4) {
                             Text(playlist.title).font(AETHERFont.body(15)).foregroundStyle(.white).lineLimit(1)
-                            Text("\(playlist.itemCount) videos · \(playlist.subtitle)")
+                            Text("\(playlist.itemCount ?? 0) videos · \(playlist.subtitle)")
                                 .font(AETHERFont.meta(11)).foregroundStyle(Ink.grey).lineLimit(1)
                         }
                         Spacer(minLength: 2)

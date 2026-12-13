@@ -78,6 +78,8 @@ private struct YouTubeMusicWebLogin: UIViewRepresentable {
         return webView
     }
 
+    func updateUIView(_ uiView: WKWebView, context: Context) {}
+
     static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
         webView.stopLoading()
         webView.navigationDelegate = nil
