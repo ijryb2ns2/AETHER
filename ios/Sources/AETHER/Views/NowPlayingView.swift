@@ -51,6 +51,7 @@ struct NowPlayingView: View {
                     .padding(.horizontal, 24)
                 timeRow
                 controls()
+                    .padding(.vertical, 12)
                 Strapline(text: "Fake data — no audio yet")
                     .padding(.top, 8)
             }
@@ -88,10 +89,11 @@ struct NowPlayingView: View {
                     .frame(maxWidth: .infinity)
                 timeRow
                     .padding(.top, 12)
+                Strapline(text: "Fake data — no audio yet")
+                    .padding(.top, 12)
                 Spacer(minLength: 24)
                 controls(compact: columnWidth < 440)
                     .padding(.bottom, 12)
-                Strapline(text: "Fake data — no audio yet")
             }
             // No separate glass card: the dial and transport controls float on
             // the same black canvas instead of a mismatched grey rectangle.
@@ -224,7 +226,6 @@ struct NowPlayingView: View {
             .font(AETHERFont.label(compact ? 8 : 9))
             .foregroundStyle(Ink.grey)
         }
-        .padding(.vertical, 12)
     }
 
     private var sideColumn: some View {

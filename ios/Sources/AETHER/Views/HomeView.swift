@@ -16,15 +16,15 @@ struct HomeView: View {
                 StatuePrint(asset: "statue-hera")
                 ScrollView {
                     VStack(alignment: .leading, spacing: 28) {
-                        HStack(alignment: .center) {
-                            Text("Listen")
-                                .font(AETHERFont.monument(64))
-                                .foregroundStyle(.white)
-                            Spacer()
-                            VStack(alignment: .trailing, spacing: 2) {
-                                SidebarToggleButton(expanded: sidebarExpanded, action: onToggleSidebar)
+                        HStack(alignment: .top) {
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text("Listen")
+                                    .font(AETHERFont.monument(64))
+                                    .foregroundStyle(.white)
                                 ElegantClock()
                             }
+                            Spacer()
+                            SidebarToggleButton(expanded: sidebarExpanded, action: onToggleSidebar)
                         }
                         .padding(.top, 24)
                         Strapline(text: "A music sanctuary")

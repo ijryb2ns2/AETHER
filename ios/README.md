@@ -9,7 +9,7 @@ was modified.
 - **Style:** pure black, one glass, halftone — after `core/designsystem`
   (`Tokens.kt` / `Type.kt` / `ClockDial` / `DotMorph` ideas). The sidebar toggle
   lives beside the page title (no empty navigation-bar strip); the Listen masthead
-  shows a live Pinyon Script clock with a.m./p.m.; the app hides the iPad status bar
+  shows a live Pinyon Script clock below “Listen” and above its strapline with a.m./p.m.; the app hides the iPad status bar
   for an edge-to-edge canvas; the mini-player has no bright rim.
 - **Layout (2b):** decided by *available size only*
   (`AETHERCore.NowPlayingLayout`), never by device model or a hard
