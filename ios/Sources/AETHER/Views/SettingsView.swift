@@ -6,6 +6,7 @@ import UIKit
 
 struct SettingsView: View {
     @EnvironmentObject private var youtube: YouTubeMusicAccount
+    @State private var showConnectionSheet = false
     var sidebarExpanded = true
     var onToggleSidebar: () -> Void = {}
 
@@ -52,6 +53,12 @@ struct SettingsView: View {
         }
         .background(Ink.black)
         .task { await youtube.restoreSession() }
+        .sheet(isPresented: $showConnectionSheet) {
+            YouTubeConnectionSheet()
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Ink.black)
+        }
     }
 
     @ViewBuilder
@@ -104,14 +111,9 @@ struct SettingsView: View {
                         Label("Disconnect", systemImage: "rectangle.portrait.and.arrow.right")
                     }
                 } else {
-                    Button {
-                        guard let window = Self.activeWindow else { return }
-                        Task { await youtube.connect(from: window) }
-                    } label: {
-                        Label(youtube.isLoading ? "Connecting…" : "Connect Google account",
-                              systemImage: "person.crop.circle.badge.checkmark")
+                    Button { showConnectionSheet = true } label: {
+                        Label("Connect Google account", systemImage: "person.crop.circle.badge.checkmark")
                     }
-                    .disabled(!youtube.isConfigured || youtube.isLoading)
                 }
                 if youtube.isLoading { ProgressView().tint(.white) }
             }
@@ -170,6 +172,84 @@ struct SettingsView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Ink.coal.opacity(0.55), in: RoundedRectangle(cornerRadius: 18))
         .overlay(RoundedRectangle(cornerRadius: 18).stroke(Ink.hairline, lineWidth: 1))
+    }
+
+    private static var activeWindow: UIWindow? {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .first(where: \.isKeyWindow)
+    }
+}
+
+private struct YouTubeConnectionSheet: View {
+    @EnvironmentObject private var youtube: YouTubeMusicAccount
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 20) {
+            HStack {
+                Spacer()
+                Button("Done") { dismiss() }
+                    .font(AETHERFont.meta(14))
+                    .foregroundStyle(Ink.grey)
+            }
+            Image(systemName: "play.rectangle.fill")
+                .font(.system(size: 36))
+                .foregroundStyle(.white)
+                .padding(.top, 4)
+            Text("Connect YouTube Music")
+                .font(AETHERFont.display(30))
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+            Text("Sign in securely with Google to read your YouTube playlist metadata. AETHER never sees or stores your Google password, and playback stays in the official YouTube Music app.")
+                .font(AETHERFont.meta(14))
+                .foregroundStyle(Ink.grey)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if !youtube.isConfigured {
+                Label("App OAuth setup is still required", systemImage: "info.circle")
+                    .font(AETHERFont.meta(12))
+                    .foregroundStyle(Ink.signal)
+                    .multilineTextAlignment(.center)
+            }
+            if let message = youtube.errorMessage {
+                Text(message)
+                    .font(AETHERFont.meta(12))
+                    .foregroundStyle(Ink.signal)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Button {
+                guard let window = Self.activeWindow else { return }
+                Task { await youtube.connect(from: window) }
+            } label: {
+                Label(youtube.isLoading ? "Opening secure sign-in…" : "Continue with Google",
+                      systemImage: "person.crop.circle.badge.checkmark")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.white)
+            .foregroundStyle(.black)
+            .disabled(youtube.isLoading)
+
+            Link(destination: URL(string: "https://music.youtube.com")!) {
+                Text("Open the official YouTube Music app")
+                    .font(AETHERFont.meta(12))
+                    .foregroundStyle(Ink.grey)
+                    .underline()
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(28)
+        .frame(maxWidth: 520, maxHeight: .infinity)
+        .frame(maxWidth: .infinity)
+        .background(Ink.black.ignoresSafeArea())
+        .onChange(of: youtube.isConnected) { _, connected in
+            if connected { dismiss() }
+        }
     }
 
     private static var activeWindow: UIWindow? {

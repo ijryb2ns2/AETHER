@@ -62,8 +62,8 @@ Before sign-in can work, configure your own Google Cloud project:
 
 The OAuth client ID is a public app identifier, not a password. Never add a
 Google client secret, user's password, access token, or refresh token to this
-repository, CI, or chat. The unsigned CI artifact has sign-in disabled until a
-client ID and URL scheme are configured for the build.
+repository, CI, or chat. The unsigned CI artifact shows the connection sheet, but OAuth sign-in cannot
+start until a client ID and URL scheme are configured for the build.
 
 ## Build & run (macOS)
 
