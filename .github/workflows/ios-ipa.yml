@@ -60,6 +60,19 @@ jobs:
           swift test 2>&1 | tee "$RUNNER_TEMP/swift-test.log"
           test_status=${PIPESTATUS[0]}
           echo "$test_status" > "$RUNNER_TEMP/swift-test.exit"
+          if [ "$test_status" -ne 0 ]; then
+            echo "--- Last SwiftPM output in the GitHub job log ---"
+            tail -n 35 "$RUNNER_TEMP/swift-test.log"
+            # Publish the tail in check-run annotations so it remains readable
+            # via GitHub's API even if the external Actions log/artifact hosts
+            # are unreachable from this environment.
+            python3 - "$RUNNER_TEMP/swift-test.log" <<'PY'
+          import pathlib, sys
+          lines = pathlib.Path(sys.argv[1]).read_text(errors="replace").splitlines()[-25:]
+          escape = lambda s: s.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          print("::error title=SwiftPM test diagnostics::" + "%0A".join(escape(line) for line in lines))
+          PY
+          fi
           exit "$test_status"
 
       # Keep compiler/test output available as a normal GitHub artifact, too.
