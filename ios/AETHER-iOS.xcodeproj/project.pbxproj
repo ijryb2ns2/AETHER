@@ -180,7 +180,6 @@
 		A024F06580C79B7582C3806A /* Resources */ = {
 			isa = PBXGroup;
 			children = (
-				3B41F9D03BBA6F29D0808887 /* Assets.xcassets */,
 				C1DF68C4F6FF59793DE9123A /* Info.plist */,
 				3B62C801C5E180B0655BC411 /* LaunchScreen.storyboard */,
 				A10DFD4A95950E6F7BDCE9B2 /* PrivacyInfo.xcprivacy */,

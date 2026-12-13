@@ -186,6 +186,8 @@ def main():
     lines.append("\t\t\tisa = PBXGroup;")
     lines.append("\t\t\tchildren = (")
     for rel in by_dir.get("Sources/AETHER/Resources", []):
+        if rel.endswith("Assets.xcassets"):
+            continue  # added once below as a folder reference
         lines.append(f'\t\t\t\t{file_refs[rel]} /* {os.path.basename(rel)} */,')
     lines.append(f'\t\t\t\t{uuid_for("group:Fonts")} /* Fonts */,')
     if "Sources/AETHER/Resources/Assets.xcassets" in file_refs:
