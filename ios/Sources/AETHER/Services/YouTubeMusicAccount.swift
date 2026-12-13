@@ -30,6 +30,21 @@ struct YouTubePlaylist: Identifiable, Hashable {
     let artworkURL: URL?
 }
 
+struct YouTubeMusicHomeItem: Identifiable, Hashable {
+    enum Kind: Hashable { case video, collection }
+    let id: String
+    let title: String
+    let subtitle: String
+    let artworkURL: URL?
+    let kind: Kind
+}
+
+struct YouTubeMusicHomeShelf: Identifiable, Hashable {
+    let id: String
+    let title: String
+    let items: [YouTubeMusicHomeItem]
+}
+
 @MainActor
 final class YouTubeMusicAccount: ObservableObject {
     @Published private(set) var isConnected = false
@@ -41,6 +56,9 @@ final class YouTubeMusicAccount: ObservableObject {
     @Published private(set) var searchResults: [YouTubePlaylistVideo] = []
     @Published private(set) var isSearching = false
     @Published private(set) var searchError: String?
+    @Published private(set) var homeShelves: [YouTubeMusicHomeShelf] = []
+    @Published private(set) var isLoadingHome = false
+    @Published private(set) var homeError: String?
     @Published private(set) var isLoading = false
     @Published private(set) var errorMessage: String?
 
@@ -51,6 +69,7 @@ final class YouTubeMusicAccount: ObservableObject {
         guard store.load() != nil else { return }
         isConnected = true
         await refreshPlaylists()
+        await refreshHome()
     }
 
     func signIn(cookieHeader: String) async {
@@ -62,6 +81,7 @@ final class YouTubeMusicAccount: ObservableObject {
         isConnected = true
         errorMessage = nil
         await refreshPlaylists()
+        await refreshHome()
     }
 
     func disconnect() {
@@ -73,6 +93,8 @@ final class YouTubeMusicAccount: ObservableObject {
         playlistErrors = [:]
         searchResults = []
         searchError = nil
+        homeShelves = []
+        homeError = nil
         errorMessage = nil
     }
 
@@ -111,6 +133,23 @@ final class YouTubeMusicAccount: ObservableObject {
             isConnected = true
         } catch {
             errorMessage = error.localizedDescription
+            if client.isUnauthorized(error) { disconnect() }
+        }
+    }
+
+    func refreshHome() async {
+        guard let session = store.load() else {
+            homeShelves = []
+            homeError = "Sign in to load your personalized YouTube Music home."
+            return
+        }
+        isLoadingHome = true
+        homeError = nil
+        defer { isLoadingHome = false }
+        do {
+            homeShelves = try await client.fetchHome(session: session)
+        } catch {
+            homeError = error.localizedDescription
             if client.isUnauthorized(error) { disconnect() }
         }
     }
@@ -190,6 +229,17 @@ final class YouTubeMusicAccount: ObservableObject {
         open("https://music.youtube.com/watch", query: [URLQueryItem(name: "v", value: video.id)])
     }
 
+    func openInYouTubeMusic(_ item: YouTubeMusicHomeItem) {
+        switch item.kind {
+        case .video:
+            open("https://music.youtube.com/watch", query: [URLQueryItem(name: "v", value: item.id)])
+        case .collection:
+            guard let encoded = item.id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
+                  let url = URL(string: "https://music.youtube.com/browse/\(encoded)") else { return }
+            UIApplication.shared.open(url)
+        }
+    }
+
     private func open(_ base: String, query: [URLQueryItem]) {
         var components = URLComponents(string: base)
         components?.queryItems = query
@@ -236,6 +286,11 @@ private final class YouTubeMusicClient {
             pages += 1
         }
         return all
+    }
+
+    func fetchHome(session: YouTubeMusicWebSession) async throws -> [YouTubeMusicHomeShelf] {
+        let json = try await browse(browseID: "FEmusic_home", session: session)
+        return Self.parseHome(json)
     }
 
     func createPlaylist(title: String, session: YouTubeMusicWebSession) async throws -> String? {
@@ -386,6 +441,38 @@ private final class YouTubeMusicClient {
             region: Self.capture(#""INNERTUBE_CONTEXT_GL"\s*:\s*"([A-Za-z]{2})""#, in: html)
         )
         return cachedConfig!
+    }
+
+    private static func parseHome(_ json: Any) -> [YouTubeMusicHomeShelf] {
+        let section = firstObject(for: "sectionListRenderer", in: json)
+            ?? firstObject(for: "sectionListContinuation", in: json)
+        let blocks = section?["contents"] as? [Any] ?? []
+        return blocks.compactMap { block -> YouTubeMusicHomeShelf? in
+            let candidates = ["musicCarouselShelfRenderer", "musicImmersiveCarouselShelfRenderer", "musicShelfRenderer", "gridRenderer"]
+            guard let name = candidates.first(where: { firstObject(for: $0, in: block) != nil }),
+                  let renderer = firstObject(for: name, in: block) else { return nil }
+            let header = firstObject(for: "musicCarouselShelfBasicHeaderRenderer", in: renderer)
+                ?? firstObject(for: "musicCarouselShelfHeaderRenderer", in: renderer)
+            let title = text(header?["title"] ?? renderer["title"])?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let entries = (renderer["contents"] as? [Any]) ?? (renderer["items"] as? [Any]) ?? []
+            let items = entries.compactMap(parseHomeItem)
+            guard !items.isEmpty else { return nil }
+            return YouTubeMusicHomeShelf(id: "\(title)-\(items.first?.id ?? UUID().uuidString)", title: title, items: items)
+        }
+    }
+
+    private static func parseHomeItem(_ entry: Any) -> YouTubeMusicHomeItem? {
+        if let video = parseVideos(["contents": [entry]]).first {
+            return YouTubeMusicHomeItem(id: video.id, title: video.title, subtitle: video.channelTitle,
+                                        artworkURL: video.artworkURL, kind: .video)
+        }
+        guard let row = firstObject(for: "musicTwoRowItemRenderer", in: entry) else { return nil }
+        guard let title = text(row["title"])?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty else { return nil }
+        let browse = firstObject(for: "browseEndpoint", in: row)
+        guard let browseID = browse?["browseId"] as? String else { return nil }
+        let subtitle = text(row["subtitle"]) ?? "YouTube Music"
+        return YouTubeMusicHomeItem(id: browseID, title: title, subtitle: subtitle,
+                                    artworkURL: thumbnailURL(row), kind: .collection)
     }
 
     private static func parsePlaylists(_ json: Any) -> [YouTubePlaylist] {

@@ -27,6 +27,7 @@ enum RootTab: String, Hashable, CaseIterable {
 struct ContentView: View {
     @EnvironmentObject var player: FakePlayer
     @EnvironmentObject private var favorites: FavoriteTracks
+    @EnvironmentObject private var youtube: YouTubeMusicAccount
     @State private var selection: RootTab? = .listen
     @State private var showNowPlaying = false
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
@@ -75,6 +76,7 @@ struct ContentView: View {
             .toolbar(.hidden, for: .navigationBar)
         }
         .tint(.white)
+        .task { await youtube.restoreSession() }
         // Hide the iPad status strip and let the black/halftone canvas reach the top edge.
         .statusBarHidden(true)
         .ignoresSafeArea(.container, edges: .top)
