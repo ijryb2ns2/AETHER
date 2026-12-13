@@ -204,10 +204,6 @@ struct SettingsView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                Button { youtube.openInYouTubeMusic(playlist) } label: {
-                    Image(systemName: "arrow.up.right.square").foregroundStyle(Ink.grey).frame(width: 40, height: 48)
-                }
-                .buttonStyle(.plain).accessibilityLabel("Open playlist in YouTube Music")
             }
 
             if youtube.selectedPlaylistID == playlist.id {
@@ -245,7 +241,6 @@ struct SettingsView: View {
                         }
                         .buttonStyle(.plain)
                         .contextMenu {
-                            Button("Open in YouTube Music", systemImage: "arrow.up.right.square") { youtube.openInYouTubeMusic(video) }
                             if video.playlistEntryID != nil {
                                 Button("Remove from playlist", systemImage: "trash", role: .destructive) {
                                     Task { await youtube.remove(video, from: playlist) }
@@ -262,9 +257,6 @@ struct SettingsView: View {
             Button("Rename playlist", systemImage: "pencil") {
                 editedPlaylistTitle = playlist.title
                 playlistToRename = playlist
-            }
-            Button("Open in YouTube Music", systemImage: "arrow.up.right.square") {
-                youtube.openInYouTubeMusic(playlist)
             }
             Button("Delete playlist", systemImage: "trash", role: .destructive) {
                 playlistToDelete = playlist

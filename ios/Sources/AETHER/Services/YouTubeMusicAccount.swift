@@ -4,7 +4,6 @@
 
 import Combine
 import Foundation
-import UIKit
 
 struct YouTubePlaylistVideo: Identifiable, Hashable {
     let id: String
@@ -234,30 +233,6 @@ final class YouTubeMusicAccount: ObservableObject {
         }
     }
 
-    func openInYouTubeMusic(_ playlist: YouTubePlaylist) {
-        open("https://music.youtube.com/playlist", query: [URLQueryItem(name: "list", value: playlist.id)])
-    }
-
-    func openInYouTubeMusic(_ video: YouTubePlaylistVideo) {
-        open("https://music.youtube.com/watch", query: [URLQueryItem(name: "v", value: video.id)])
-    }
-
-    func openInYouTubeMusic(_ item: YouTubeMusicHomeItem) {
-        switch item.kind {
-        case .video:
-            open("https://music.youtube.com/watch", query: [URLQueryItem(name: "v", value: item.id)])
-        case .collection:
-            guard let encoded = item.id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
-                  let url = URL(string: "https://music.youtube.com/browse/\(encoded)") else { return }
-            UIApplication.shared.open(url)
-        }
-    }
-
-    private func open(_ base: String, query: [URLQueryItem]) {
-        var components = URLComponents(string: base)
-        components?.queryItems = query
-        if let url = components?.url { UIApplication.shared.open(url) }
-    }
 }
 
 /// Narrow port of AETHER's Android WEB_REMIX client for account playlists and playlist contents.
