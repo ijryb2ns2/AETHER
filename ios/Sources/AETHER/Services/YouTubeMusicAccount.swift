@@ -287,13 +287,18 @@ private final class YouTubeOAuthSession: NSObject, ASWebAuthenticationPresentati
 
     func authorize(url: URL, callbackScheme: String, window: UIWindow) async throws -> URL {
         self.window = window
-        return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<URL, Error>) in
-            let auth = ASWebAuthenticationSession(url: url, callbackURLScheme: callbackScheme) { [weak self] callback, error in
+        return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<URL, any Error>) in
+            let auth = ASWebAuthenticationSession(url: url, callbackURLScheme: callbackScheme) { [weak self] (callback: URL?, error: Error?) in
                 Task { @MainActor in
                     self?.session = nil
                     self?.window = nil
-                    if let callback { continuation.resume(returning: callback) }
-                    else { continuation.resume(throwing: error ?? ASWebAuthenticationSessionError.canceledLogin) }
+                    if let callback {
+                        continuation.resume(returning: callback)
+                    } else if let error {
+                        continuation.resume(throwing: error)
+                    } else {
+                        continuation.resume(throwing: NSError(domain: "AETHER.YouTubeOAuth", code: 1))
+                    }
                 }
             }
             auth.presentationContextProvider = self
