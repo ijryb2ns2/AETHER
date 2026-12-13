@@ -1,11 +1,12 @@
 // AETHERApp.swift — AETHER (iOS)
-// GPL-3.0 — AETHER (GHOSTxASR/AETHER). Fake-data UI stage: no audio, no network.
+// GPL-3.0 — AETHER (GHOSTxASR/AETHER). Account metadata is opt-in; audio remains demo-only.
 
 import SwiftUI
 
 @main
 struct AETHERApp: App {
     @StateObject private var player = FakePlayer()
+    @StateObject private var youtubeAccount = YouTubeMusicAccount()
 
     init() {
         AETHERFont.registerBundledFonts()
@@ -15,6 +16,7 @@ struct AETHERApp: App {
         WindowGroup {
             ContentView()
                 .environmentObject(player)
+                .environmentObject(youtubeAccount)
                 .preferredColorScheme(.dark)
         }
     }

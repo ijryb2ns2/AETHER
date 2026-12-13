@@ -1,11 +1,13 @@
-# AETHER for iPad — iOS (fake-data UI stage)
+# AETHER for iPad — iOS (official account metadata stage)
 
 Independent iOS project. **The Android project is untouched** — this folder is
 additive only (`git status` shows `?? ios/`). No Gradle file, no Android module
 was modified.
 
-- **Stage:** Phase 2a + 2b — hardcoded fake songs/images drive the UI.
-  No YouTube Music, no downloads, no real audio (that is a later phase).
+- **Stage:** official Google OAuth + YouTube Data API playlist metadata foundation.
+  AETHER does not extract, download, or play YouTube audio. The user can open a
+  returned playlist in the official YouTube Music app; native playback is still
+  a separate phase. Existing artwork and demo tracks remain local fake data.
 - **Style:** pure black, one glass, halftone — after `core/designsystem`
   (`Tokens.kt` / `Type.kt` / `ClockDial` / `DotMorph` ideas). The sidebar toggle
   lives beside the page title (no empty navigation-bar strip); the Listen masthead
@@ -31,6 +33,32 @@ was modified.
 > (project integrity + core algorithm tests). The Xcode build itself must be
 > run on macOS — commands below. Nothing here claims an Xcode build was run
 > in the sandbox.
+
+## Configure the official YouTube account connection
+
+The Settings tab uses Google OAuth (authorization code + PKCE) and the official
+YouTube Data API read-only scope to list the signed-in account's playlists and
+video counts. It stores only the refresh token in iOS Keychain; access tokens
+stay in memory. Selecting a playlist hands off to `music.youtube.com`. This is
+metadata integration only—not a YouTube Music audio/player API, and it may not
+include every personalized Music mix or item in a user's library.
+
+Before sign-in can work, configure your own Google Cloud project:
+
+1. Enable **YouTube Data API v3** and configure the OAuth consent screen. If the
+   consent screen is in Testing, add the Google account used on the iPad as a
+   test user.
+2. Create an **iOS OAuth client** whose bundle ID is `app.aether.ios`.
+3. In the app target's Debug and Release build settings, set
+   `YOUTUBE_OAUTH_CLIENT_ID` to that client ID and
+   `YOUTUBE_OAUTH_URL_SCHEME` to its reversed scheme
+   (`com.googleusercontent.apps.` followed by the client ID prefix before
+   `.apps.googleusercontent.com`). Rebuild the app after configuring these.
+
+The OAuth client ID is a public app identifier, not a password. Never add a
+Google client secret, user's password, access token, or refresh token to this
+repository, CI, or chat. The unsigned CI artifact has sign-in disabled until a
+client ID and URL scheme are configured for the build.
 
 ## Build & run (macOS)
 
