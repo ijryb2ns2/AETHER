@@ -47,11 +47,15 @@ separate Google OAuth Client ID. This is an internal web-client interface, not a
 public YouTube API/SDK; responses and sign-in behavior can change. Catalogue selections still hand off
 to YouTube Music; native iOS stream playback is not implemented yet.
 
-This phase does **not** yet port Android's stream resolver, playback service,
-offline downloads, or background audio. Playlist/video rows hand off to the
-official YouTube Music app until the native iOS player phase is complete.
-Cookies are never logged; only the minimum session cookie header is kept in
-Keychain.
+YouTube Music search results, Home video cards, collection/playlist tracks, and playlist rows now resolve
+a directly served AAC audio format and play through AVPlayer inside AETHER. Transport controls, the
+queue for the selected result list, Lock Screen/Control Center commands, Now Playing metadata, and the
+iOS audio background mode are wired to that player. A resolver response that has no directly served AAC
+URL (for example, a cipher-only response) fails visibly; AETHER does not decipher signatures or open an
+external web player as a fallback. This playback path has compiled and archived in CI but has not yet
+been verified against a real YouTube Music account/device. Offline downloads, full catalogue coverage,
+lyrics providers, and the remaining Android playback pipeline are not ported yet. Cookies are never
+logged; only the minimum session cookie header is kept in Keychain.
 
 ## Build & run (macOS)
 
