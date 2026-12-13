@@ -74,6 +74,9 @@ struct NowPlayingView: View {
         let artworkHeight = NowPlayingLayout.columnsArtworkHeight(
             width: width, height: height, sideColumn: showSideColumn
         )
+        // Drop the dial toward the transport row on tall layouts, while keeping
+        // a small-window guard so the dial and controls never overlap.
+        let clockDrop = min(56, max(0, (artworkHeight - 380) * 0.15))
         return HStack(alignment: .top, spacing: CGFloat(NowPlayingLayout.columnsGap)) {
             // Portrait album art and the transparent control canvas use equal main-column widths.
             VStack(spacing: 16) {
@@ -87,6 +90,7 @@ struct NowPlayingView: View {
                 ClockDial(progress: player.progress) { player.seek(fraction: $0) }
                     .frame(height: CGFloat(min(artworkWidth * 0.62, 360)))
                     .frame(maxWidth: .infinity)
+                    .padding(.top, CGFloat(clockDrop))
                 timeRow
                     .padding(.top, 12)
                 Strapline(text: "Fake data — no audio yet")
