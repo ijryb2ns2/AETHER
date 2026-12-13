@@ -12,7 +12,7 @@ Checks (actual output, not theory):
 
 Exit 0 = all pass. Run: python3 ios/scripts/validate.py
 """
-import json, os, plistlib, re, subprocess, sys
+import json, os, plistlib, re, subprocess, sys, xml.etree.ElementTree as ET
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 REPO = os.path.join(ROOT, "..")
@@ -48,6 +48,16 @@ for rel in ["Sources/AETHER/Resources/Assets.xcassets",
             "Sources/AETHER/Resources/LaunchScreen.storyboard",
             "Sources/AETHER/Resources/PrivacyInfo.xcprivacy"]:
     check(f"exists: {rel}", os.path.exists(os.path.join(ROOT, rel)))
+
+# Interface Builder storyboard syntax/runtime
+storyboard = os.path.join(ROOT, "Sources/AETHER/Resources/LaunchScreen.storyboard")
+try:
+    doc = ET.parse(storyboard).getroot()
+    check("LaunchScreen storyboard parses and targets iOS",
+          doc.attrib.get("targetRuntime") == "iOS.CocoaTouch",
+          f"targetRuntime={doc.attrib.get('targetRuntime')}")
+except Exception as e:
+    check("LaunchScreen storyboard parses and targets iOS", False, str(e))
 
 # 3 plists parse
 for rel in ["Sources/AETHER/Resources/Info.plist", "ExportOptions.plist",
