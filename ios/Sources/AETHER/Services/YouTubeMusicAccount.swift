@@ -402,7 +402,7 @@ private final class YouTubeMusicClient {
 
     private static func parseVideos(_ json: Any) -> [YouTubePlaylistVideo] {
         let rows = allObjects(for: "musicResponsiveListItemRenderer", in: json)
-        return rows.compactMap { row in
+        return rows.compactMap { row -> YouTubePlaylistVideo? in
             let columns = row["flexColumns"] as? [Any] ?? []
             let title = columns.first.flatMap { column -> String? in
                 guard let column = column as? [String: Any] else { return nil }
