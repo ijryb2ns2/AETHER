@@ -1,0 +1,110 @@
+# iOS IPA (unsigned, for Sideloadly) — builds on GitHub's macOS runners.
+#
+# What it does:
+#   1. Runs the AETHERCore SwiftPM tests (`swift test` in ios/).
+#   2. Builds the app for a real device WITHOUT signing
+#      (CODE_SIGNING_ALLOWED=NO) — no Apple Developer certificate needed in CI.
+#   3. Packages the .app as Payload/*.app -> AETHER-iOS.ipa (unsigned).
+#   4. Uploads the .ipa as a workflow artifact (download from the Actions run).
+#   5. On a tag `ios-v*`, also creates a GitHub Release with the .ipa attached.
+#
+# Install (user side, Windows or Mac):
+#   Download AETHER-iOS.ipa -> drag into Sideloadly -> enter your Apple ID ->
+#   Start. Sideloadly signs it locally with your Apple ID and installs it.
+#   Free Apple ID: 7-day expiry, max 3 sideloaded apps. Enable Developer Mode
+#   on the iPad (Settings > Privacy & Security > Developer Mode) and Trust
+#   the profile (Settings > General > VPN & Device Management).
+#
+# GPL-3.0: the IPA is a binary conveyance of this repo's source; the repo
+# itself is the corresponding source (see ios/README.md, "Licenses").
+#
+# Triggers:
+#   - Manual: Actions tab -> "iOS IPA" -> Run workflow
+#   - Push of any ios/** change (builds + artifact, no release)
+#   - Push of a tag `ios-v*` (builds + GitHub Release with the .ipa)
+
+name: iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios-ipa.yml'
+    tags:
+      - 'ios-v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipa:
+    name: Build unsigned IPA
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode and show versions
+        run: |
+          sudo xcode-select --switch /Applications/Xcode.app || \
+          sudo xcode-select --switch /Applications/Xcode_16.2.app || \
+          sudo xcode-select --switch /Applications/Xcode_16.1.app || true
+          xcodebuild -version
+          swift --version
+
+      - name: Core tests (SwiftPM)
+        working-directory: ios
+        run: swift test
+
+      - name: Build unsigned app for device
+        run: |
+          xcodebuild -project ios/AETHER-iOS.xcodeproj \
+            -scheme AETHER-iOS \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build
+          echo "--- built products ---"
+          ls -lh build/DerivedData/Build/Products/Release-iphoneos/
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          APP="$(find build/DerivedData/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -n 1)"
+          echo "APP=$APP"
+          test -n "$APP"
+          rm -rf build/Payload build/AETHER-iOS.ipa
+          mkdir -p build/Payload
+          cp -R "$APP" build/Payload/
+          cd build
+          zip -r AETHER-iOS.ipa Payload > /dev/null
+          ls -lh AETHER-iOS.ipa
+          echo "--- IPA contents ---"
+          unzip -l AETHER-iOS.ipa | head -n 30
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AETHER-iOS-unsigned
+          path: build/AETHER-iOS.ipa
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Create GitHub Release on ios-v* tag
+        if: startsWith(github.ref, 'refs/tags/ios-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" build/AETHER-iOS.ipa \
+            --title "AETHER iOS $GITHUB_REF_NAME (unsigned, for Sideloadly)" \
+            --notes "Unsigned IPA built by GitHub Actions (no Apple Developer certificate in CI).
+
+          Install: download AETHER-iOS.ipa, drag it into Sideloadly, enter your Apple ID, Start. Sideloadly signs it locally and installs it on your iPad.
+          Free Apple ID: 7-day expiry, max 3 sideloaded apps. Enable Developer Mode on the iPad and Trust the profile after install.
+
+          GPL-3.0 — corresponding source is this repository (ios/). Fake-data UI stage: no audio, no network."
