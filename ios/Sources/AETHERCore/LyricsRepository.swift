@@ -51,16 +51,15 @@ extension Lyrics: Codable {
     enum Kind: String, Codable { case synced, plain, instrumental }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        // `Lyrics` is an enum: the case is what is decoded, `lines` and `estimated` are its payload.
         switch try c.decode(Kind.self, forKey: .kind) {
         case .synced:
-            lines = try c.decode([SyncedLine].self, forKey: .lines)
-            estimated = try c.decodeIfPresent(Bool.self, forKey: .estimated) ?? false
+            self = .synced(try c.decode([SyncedLine].self, forKey: .lines),
+                           estimated: try c.decodeIfPresent(Bool.self, forKey: .estimated) ?? false)
         case .plain:
-            lines = try c.decode([SyncedLine].self, forKey: .lines)
-            estimated = false
+            self = .plain(try c.decode([SyncedLine].self, forKey: .lines).map(\.text))
         case .instrumental:
-            lines = []
-            estimated = false
+            self = .instrumental
         }
     }
     public func encode(to encoder: Encoder) throws {
@@ -83,12 +82,13 @@ extension SyncedLine: Codable {
     enum CodingKeys: String, CodingKey { case startMs, text, endMs, words, background, opposite }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        startMs = try c.decode(Int64.self, forKey: .startMs)
-        text = try c.decode(String.self, forKey: .text)
-        endMs = try c.decodeIfPresent(Int64.self, forKey: .endMs)
-        words = try c.decodeIfPresent([LyricsWord].self, forKey: .words) ?? []
-        background = try c.decodeIfPresent(SyncedLine.self, forKey: .background)
-        opposite = try c.decodeIfPresent(Bool.self, forKey: .opposite) ?? false
+        // Built through the initialiser: `background` is handed in, not assigned to stored state.
+        self.init(startMs: try c.decode(Int64.self, forKey: .startMs),
+                  text: try c.decode(String.self, forKey: .text),
+                  endMs: try c.decodeIfPresent(Int64.self, forKey: .endMs),
+                  words: try c.decodeIfPresent([LyricsWord].self, forKey: .words) ?? [],
+                  background: try c.decodeIfPresent(SyncedLine.self, forKey: .background),
+                  opposite: try c.decodeIfPresent(Bool.self, forKey: .opposite) ?? false)
     }
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)

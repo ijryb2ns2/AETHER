@@ -25,7 +25,7 @@ public struct YouTubeMusicWebSession: Sendable, Equatable {
 
     /// The `Authorization` header the web player sends: the time, and a SHA-1 of the time, the
     /// session's API secret and the origin. Recomputed for every request.
-    public func authorization(nowSeconds: Int64, origin: String = YouTubeMusicClient.origin) -> String {
+    public func authorization(nowSeconds: Int64, origin: String = YTMusicClient.origin) -> String {
         let input = Data("\(nowSeconds) \(apiSecret) \(origin)".utf8)
         let digest = Insecure.SHA1.hash(data: input)
         let hex = digest.map { String(format: "%02x", $0) }.joined()

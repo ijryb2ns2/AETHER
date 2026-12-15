@@ -32,7 +32,6 @@ public struct EqProfile: Hashable, Codable, Sendable, Identifiable {
     }
 }
 
-extension EqFilter: Codable {}
 
 public enum EqMathCurve {
     private static let drawnAt = 48_000.0

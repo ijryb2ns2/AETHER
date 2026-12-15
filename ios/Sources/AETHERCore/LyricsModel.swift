@@ -31,13 +31,24 @@ public struct SyncedLine: Hashable, Sendable {
     public let text: String
     public let endMs: Int64?
     public let words: [LyricsWord]
-    public let background: SyncedLine?
     public let opposite: Bool
+    /// The line a second voice sings under this one. Held through `Backing` because a value type
+    /// cannot contain itself; callers see the line itself, as the Android model's `VLine?` does.
+    public var background: SyncedLine? { backing?.line }
+    private let backing: Backing?
 
     public init(startMs: Int64, text: String, endMs: Int64? = nil, words: [LyricsWord] = [],
                 background: SyncedLine? = nil, opposite: Bool = false) {
         self.startMs = startMs; self.text = text; self.endMs = endMs; self.words = words
-        self.background = background; self.opposite = opposite
+        self.opposite = opposite; self.backing = background.map(Backing.init)
+    }
+
+    /// The reference that lets a line hold one of itself.
+    private final class Backing: Hashable, @unchecked Sendable {
+        let line: SyncedLine
+        init(_ line: SyncedLine) { self.line = line }
+        static func == (a: Backing, b: Backing) -> Bool { a.line == b.line }
+        func hash(into hasher: inout Hasher) { hasher.combine(line) }
     }
 
     /// When the singing of this line stops, by its own times: its last word's end, or its own end.
