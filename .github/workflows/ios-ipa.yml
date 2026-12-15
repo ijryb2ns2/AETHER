@@ -59,7 +59,12 @@ jobs:
           xcodebuild -version
           swift --version
 
+      # Both failures are wanted in one run: the core is fixed by what the tests say, the app by
+      # what xcodebuild says, and waiting for one before seeing the other wastes a runner each time.
+      # Each step records its own outcome; the last step fails the job if either did.
       - name: Core tests (SwiftPM)
+        id: core-tests
+        continue-on-error: true
         working-directory: ios
         run: |
           set +e
@@ -112,6 +117,8 @@ jobs:
           retention-days: 7
 
       - name: Build unsigned app for device
+        id: app-build
+        continue-on-error: true
         run: |
           set +e
           xcodebuild -project ios/AETHER-iOS.xcodeproj \
@@ -146,6 +153,7 @@ jobs:
           ls -lh build/DerivedData/Build/Products/Release-iphoneos/
 
       - name: Package unsigned IPA
+        if: steps.app-build.outcome == 'success'
         run: |
           set -euo pipefail
           APP="$(find build/DerivedData/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -n 1)"
@@ -161,6 +169,7 @@ jobs:
           unzip -l AETHER-iOS.ipa | head -n 30
 
       - name: Upload IPA artifact
+        if: steps.app-build.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: AETHER-iOS-unsigned
@@ -169,7 +178,7 @@ jobs:
           if-no-files-found: error
 
       - name: Create GitHub Release on ios-v* tag
-        if: startsWith(github.ref, 'refs/tags/ios-v')
+        if: startsWith(github.ref, 'refs/tags/ios-v') && steps.app-build.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -181,3 +190,14 @@ jobs:
           Free Apple ID: 7-day expiry, max 3 sideloaded apps. Enable Developer Mode on the iPad and Trust the profile after install.
 
           GPL-3.0 — corresponding source is this repository (ios/). Fake-data UI stage: no audio, no network."
+
+      - name: Fail if the core tests or the app build failed
+        if: always()
+        run: |
+          core="${{ steps.core-tests.outcome }}"
+          app="${{ steps.app-build.outcome }}"
+          echo "core tests: $core, app build: $app"
+          if [ "$core" != "success" ] || [ "$app" != "success" ]; then
+            echo "::error title=iOS job failed::core tests: $core; app build: $app (see the diagnostics above)"
+            exit 1
+          fi

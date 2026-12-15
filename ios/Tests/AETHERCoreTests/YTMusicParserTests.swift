@@ -300,17 +300,9 @@ final class YTMusicParserTests: XCTestCase {
     // MARK: Account edits (AccountEditTest)
 
     func testTheListenersOwnPlaylistComesInTheHeaderThatOffersToEditIt() throws {
-        let page = try XCTUnwrap(YTJson.parse("""
-        {"contents":{"twoColumnBrowseResultsRenderer":{"tabs":[{"tabRenderer":{"content":{"sectionListRenderer":{"contents":[
-          {"musicEditablePlaylistDetailHeaderRenderer":{"header":{"musicResponsiveHeaderRenderer":{"title":{"runs":[{"text":"Late nights"}]}}}}}
-        ]}}}}],
-        "secondaryContents":{"sectionListRenderer":{"contents":[{"musicPlaylistShelfRenderer":{"playlistId":"PLabc","contents":[
-          {"musicResponsiveListItemRenderer":{
-            "flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Espresso","navigationEndpoint":{"watchEndpoint":{"videoId":"eVli-tstM5E"}}}]}}}],
-            "playlistItemData":{"videoId":"eVli-tstM5E","playlistSetVideoId":"56B44F6D10557CC6"}}}
-        ]}}]}}}}
-        """))
-        let mine = try XCTUnwrap(YTMusicParser.collection(page, albumPage: false))
+        // The header offers to edit; the rows sit in `secondaryContents`, as the page sends them.
+        let json = try XCTUnwrap(YTJson.parse(#"{"contents":{"twoColumnBrowseResultsRenderer":{"tabs":[{"tabRenderer":{"content":{"sectionListRenderer":{"contents":[{"musicEditablePlaylistDetailHeaderRenderer":{"header":{"musicResponsiveHeaderRenderer":{"title":{"runs":[{"text":"Late nights"}]}}}}}]}}}}],"secondaryContents":{"sectionListRenderer":{"contents":[{"musicPlaylistShelfRenderer":{"playlistId":"PLabc","contents":[{"musicResponsiveListItemRenderer":{"flexColumns":[{"musicResponsiveListItemFlexColumnRenderer":{"text":{"runs":[{"text":"Espresso","navigationEndpoint":{"watchEndpoint":{"videoId":"eVli-tstM5E"}}}]}}}],"playlistItemData":{"videoId":"eVli-tstM5E","playlistSetVideoId":"56B44F6D10557CC6"}}}]}}]}}}}}"#))
+        let mine = try XCTUnwrap(YTMusicParser.collection(json, albumPage: false))
         XCTAssertTrue(mine.editable)
         XCTAssertEqual(mine.title, "Late nights")
         XCTAssertEqual(mine.tracks.count, 1)
@@ -367,8 +359,17 @@ final class YTMusicParserTests: XCTestCase {
         let page = YTMapping.playlistPage(chart, playlistId: "PLchart")
         XCTAssertEqual(page.playlist.id, MediaId("ytm:PLchart"))
         XCTAssertEqual(page.tracks.count, 20)
-        XCTAssertEqual(page.tracks[0].context?.key, "PLchart")
+        // A row that names the queue it came in keeps it, as the Android mapping does.
+        XCTAssertEqual(page.tracks[0].context?.key, "OLAK5uy_lSTp1DIuzZBUyee3kDsXwPgP25WdfwB40")
         XCTAssertFalse(page.editable)
+
+        // A row that names none plays in the page's playlist.
+        let bare = YTCollection(title: "Late nights", subtitle: nil, secondSubtitle: nil, description: nil,
+                                artists: [], year: nil, thumbnails: [], tracks: [YTSong(videoId: "abc123", title: "Espresso", artists: [])],
+                                playlistId: "PLabc", trackCount: 1, continuation: nil, isAlbum: false, editable: true)
+        let mine = YTMapping.playlistPage(bare, playlistId: "PLmine")
+        XCTAssertEqual(mine.tracks.first?.context?.key, "PLmine")
+        XCTAssertTrue(mine.editable)
     }
 
     func testHomeFeedMapsChipsBackdropAndSections() throws {

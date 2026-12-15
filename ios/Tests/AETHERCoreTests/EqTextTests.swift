@@ -58,8 +58,10 @@ final class EqTextTests: XCTestCase {
     }
 
     func testTheShippedHeadphonesFileHasItsProfiles() throws {
-        let url = try XCTUnwrap(Bundle.module.url(forResource: "eq_headphones", withExtension: "json",
-                                                  subdirectory: "Resources") ?? Bundle.module.url(forResource: "eq_headphones", withExtension: "json"))
+        // The profiles ship with the core target, not the test bundle: read them from the source tree.
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/AETHERCore/Resources/eq_headphones.json")
         let data = try Data(contentsOf: url)
         let json = try XCTUnwrap(YTJson.parse(data))
         let profiles = EqText.parseHeadphones(json)
@@ -88,7 +90,8 @@ final class EqTextTests: XCTestCase {
     func testCurveGeometryMatchesTheAndroidMath() {
         XCTAssertEqual(EqMathCurve.across(20), 0, accuracy: 0.001)
         XCTAssertEqual(EqMathCurve.across(20_000), 1, accuracy: 0.001)
-        XCTAssertEqual(EqMathCurve.across(1_000), 0.5, accuracy: 0.01)
+        // A logarithmic axis from 20 Hz to 20 kHz puts 1 kHz at ln(50)/ln(1000), not halfway.
+        XCTAssertEqual(EqMathCurve.across(1_000), 0.566, accuracy: 0.01)
         let bass = EqTunings.all[1].filters
         XCTAssertGreaterThan(EqMathCurve.peakDb(bass, fs: 48_000), 5)
     }
