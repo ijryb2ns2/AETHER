@@ -43,8 +43,8 @@ public enum NowPlayingLayout {
 
     public static func stackedMetrics(width: Double) -> StackedMetrics {
         if width < compactStackedMaxWidth {
-            return StackedMetrics(compact: true, spacing: 10, verticalPadding: 8,
-                                  dialHeight: 128, coverHeightFraction: 0.37, titleSize: 24)
+            return StackedMetrics(compact: true, spacing: 8, verticalPadding: 8,
+                                  dialHeight: 112, coverHeightFraction: 0.34, titleSize: 24)
         }
         return StackedMetrics(compact: false, spacing: 16, verticalPadding: 16,
                               dialHeight: 180, coverHeightFraction: 0.52, titleSize: 28)
@@ -93,7 +93,9 @@ public enum NowPlayingLayout {
 /// Home/Library layout: grid column count by available width.
 /// 1 column < 500, 2 columns 500–899, 3 columns 900–1199, 4 columns >= 1200.
 /// This is what makes split-view (narrow) and full-screen iPad (wide) both work.
-/// Kept unchanged for the existing iPad rules; iPhone uses the *_phone helpers below.
+/// `columns` is the original size rule, kept unchanged; the Listen and Library
+/// screens use `albumColumns` / `libraryColumns` (content-width rules shared by
+/// iPhone and iPad).
 public enum GridLayout {
     public static func columns(width: Double) -> Int {
         if width >= 1200 { return 4 }
@@ -137,8 +139,4 @@ public enum ShellLayout {
     public static func chrome(compactWidth: Bool) -> Chrome {
         compactWidth ? .bottomTabBar : .sidebar
     }
-
-    /// Portrait-only on iPhone, as on Android ("Runs on Android 10 or later, in
-    /// portrait"); the iPad supports all four orientations.
-    public static func phonePortraitOnly() -> Bool { true }
 }

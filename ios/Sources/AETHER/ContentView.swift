@@ -55,10 +55,10 @@ struct ContentView: View {
         }
         .background(Ink.black.ignoresSafeArea())
         .tint(.white)
-        // Hide the status strip so the black/halftone canvas is edge to edge.
-        // Regular-width iPad reaches the top edge; compact width (iPhone, where
-        // the sensor housing lives) keeps its top safe area so nothing sits under it.
-        .statusBarHidden(true)
+        // iPad hides the status strip and reaches the top edge (as it did before).
+        // iPhone keeps its top safe area (nothing under the sensor housing) and
+        // the system's clock/battery in the black strip above the content.
+        .statusBarHidden(!compact)
         .ignoresSafeArea(.container, edges: compact ? Edge.Set() : Edge.Set.top)
         .fullScreenCover(isPresented: $showNowPlaying) {
             NowPlayingView(onClose: { showNowPlaying = false })
@@ -134,7 +134,7 @@ struct ContentView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(tab.title)
-                .accessibilityAddTraits(selected ? [.isSelected] : [])
+                .accessibilityAddTraits(selected ? AccessibilityTraits.isSelected : [])
             }
         }
         .glass(cornerRadius: 28)

@@ -76,7 +76,7 @@ check("shell chrome: compact (iPhone/Slide Over) -> bottom tab bar, regular iPad
 # --- Now Playing stacked tuning (mirrors NowPlayingLayout.stackedMetrics)
 def stacked_metrics(w):
     if w < 500:
-        return dict(compact=True, spacing=10, dial=128, cover_frac=0.37)
+        return dict(compact=True, spacing=8, dial=112, cover_frac=0.34)
     return dict(compact=False, spacing=16, dial=180, cover_frac=0.52)
 
 def stacked_cover(w, h):

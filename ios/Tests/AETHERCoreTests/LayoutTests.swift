@@ -96,13 +96,12 @@ final class LayoutTests: XCTestCase {
     func testShellChromeFollowsAvailableWidth() {
         XCTAssertEqual(ShellLayout.chrome(compactWidth: true), .bottomTabBar)   // iPhone, Slide Over
         XCTAssertEqual(ShellLayout.chrome(compactWidth: false), .sidebar)       // iPad full screen
-        XCTAssertTrue(ShellLayout.phonePortraitOnly())
     }
     func testStackedMetricsCompactOnPhoneRoomierOnPad() {
         // iPhone 15 portrait: compact tuning so the whole instrument fits one screen.
         let phone = NowPlayingLayout.stackedMetrics(width: 393)
         XCTAssertTrue(phone.compact)
-        XCTAssertEqual(phone.spacing, 10, accuracy: 0.001)
+        XCTAssertEqual(phone.spacing, 8, accuracy: 0.001)
         XCTAssertLessThan(phone.dialHeight, 180)
         XCTAssertLessThan(phone.coverHeightFraction, 0.52)
         // iPad portrait: the original roomier stacked layout, unchanged.

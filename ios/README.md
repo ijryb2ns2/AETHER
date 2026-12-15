@@ -78,7 +78,7 @@ xcodebuild -project AETHER-iOS.xcodeproj -scheme AETHER-iOS \
 1. **Portrait full-screen** — cover on top, dial + controls below, no clipping.
 2. **Landscape full-screen** — album art keeps its 2:3 portrait proportion and expands into unused vertical space; the transparent playback-control area shares its column width. Tap the sidebar icon in the player header to collapse/restore Up Next; the portrait artwork and control area gain more room when it is hidden. Queue/lyrics remains available as a sidebar only at widths ≥ 1100pt; medium-width windows use two roomy columns.
 3. **Split-view 1/2 and 2/3** (drag the divider) — stays stacked, no overflow.
-4. **Slide Over / multitasking widths** — grid columns adapt (1→4 by width); the title-row sidebar control toggles the NavigationSplitView sidebar.
+4. **Slide Over / multitasking widths** — grid columns adapt (1→4 by width). A narrow (compact-width) iPad window switches to the same bottom glass tab bar as iPhone; a regular-width iPad window keeps the NavigationSplitView sidebar with the title-row toggle.
 5. Rotate the iPad — layout follows *size*, so a narrow landscape window
    correctly stays stacked instead of clipping into columns.
 
