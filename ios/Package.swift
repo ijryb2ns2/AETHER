@@ -8,7 +8,10 @@ import PackageDescription
 
 let package = Package(
     name: "AETHERCore",
-    platforms: [.iOS(.v17)],
+    // macOS is declared because `swift test` builds for the host: without it SwiftPM falls back
+    // to its default macOS deployment target (10.13), where CryptoKit (10.15) and the async
+    // URLSession API (12.0) do not exist, so the core would not compile on the CI runner.
+    platforms: [.iOS(.v17), .macOS(.v13)],
     products: [
         .library(name: "AETHERCore", targets: ["AETHERCore"])
     ],
