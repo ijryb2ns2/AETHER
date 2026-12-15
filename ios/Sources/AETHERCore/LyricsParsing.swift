@@ -493,7 +493,9 @@ public enum Ttml {
                     let run = Run(startMs: begin, endMs: end, raw: element.textContent)
                     if isBacking { backing.append(run) } else { out.append(run) }
                 } else if isBacking {
-                    collect(element, &backing, &backing)
+                    // A backing element inside a backing element: nothing it holds is the lead's.
+                    var ignored: [Run] = []
+                    collect(element, &ignored, &backing)
                 } else {
                     collect(element, &out, &backing)
                 }
