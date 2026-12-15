@@ -189,7 +189,7 @@ jobs:
           Install: download AETHER-iOS.ipa, drag it into Sideloadly, enter your Apple ID, Start. Sideloadly signs it locally and installs it on your iPad.
           Free Apple ID: 7-day expiry, max 3 sideloaded apps. Enable Developer Mode on the iPad and Trust the profile after install.
 
-          GPL-3.0 — corresponding source is this repository (ios/). Fake-data UI stage: no audio, no network."
+          GPL-3.0 — corresponding source is this repository (ios/). The app plays YouTube Music through AVPlayer, signs in with a Google account in a WKWebView, and reads timed lyrics from seven providers."
 
       - name: Fail if the core tests or the app build failed
         if: always()
