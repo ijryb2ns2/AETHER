@@ -80,7 +80,7 @@ public enum TrackNormalizer {
             remaining = (String(remaining[..<range.lowerBound]) + " " + String(remaining[range.upperBound...])).trimmingCharacters(in: .whitespaces)
         }
         // 3. Dash-suffixed segments.
-        let dashParts = remaining.components(separatedBy: dashSeparator)
+        let dashParts = Self.split(remaining, on: dashSeparator)
             .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         var base = dashParts.first ?? ""
         var tail = Array(dashParts.dropFirst())
@@ -158,6 +158,32 @@ public enum TrackNormalizer {
         return s.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// Whether the scalars are the Latin alphabet's: ASCII letters, Latin-1 and extended-A/B,
+    /// the extra Vietnamese block, extended-C/D and the ligatures. `properties.script` is not in
+    /// the standard library, so the ranges are spelled out.
+    private static func isLatin(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.value {
+        case 0x0041...0x005A, 0x0061...0x007A, 0x00C0...0x024F,
+             0x1E00...0x1EFF, 0x2C60...0x2C7F, 0xA720...0xA7FF, 0xFB00...0xFB06:
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// `text` cut at every match of `regex`, the way Kotlin's `split(Regex)` does it.
+    private static func split(_ text: String, on regex: NSRegularExpression) -> [String] {
+        let ns = text as NSString
+        var parts: [String] = []
+        var start = 0
+        for m in regex.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+            parts.append(ns.substring(with: NSRange(location: start, length: m.range.location - start)))
+            start = m.range.location + m.range.length
+        }
+        parts.append(ns.substring(from: start))
+        return parts
+    }
+
     static func foldLatinDiacritics(_ text: String) -> String {
         let decomposed = text.decomposedStringWithCanonicalMapping
         var out = ""
@@ -168,7 +194,7 @@ public enum TrackNormalizer {
             } else {
                 out.append(ch)
                 if let scalar = ch.unicodeScalars.first {
-                    lastBaseIsLatin = scalar.properties.script == .latin
+                    lastBaseIsLatin = Self.isLatin(scalar)
                 } else {
                     lastBaseIsLatin = false
                 }

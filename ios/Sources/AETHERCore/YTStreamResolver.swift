@@ -389,7 +389,7 @@ public actor YTStreamResolver {
         if efficient {
             let sorted = formats.sorted { (YTJson.long(YTJson.at($0, "bitrate")) ?? Int64.max) < (YTJson.long(YTJson.at($1, "bitrate")) ?? Int64.max) }
             let efficientFormats = sorted.drop { (YTJson.long(YTJson.at($0, "bitrate")) ?? 0) < Self.efficientFloorBps }
-            ranked = Array(efficientFormats.isEmpty ? sorted : efficientFormats)
+            ranked = efficientFormats.isEmpty ? sorted : Array(efficientFormats)
         } else if preferMP4 {
             // For AVPlayer: AAC (m4a) first, then the rest; higher bitrate first within each.
             ranked = formats.sorted { a, b in
