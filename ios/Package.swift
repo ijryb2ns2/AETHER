@@ -13,7 +13,9 @@ let package = Package(
         .library(name: "AETHERCore", targets: ["AETHERCore"])
     ],
     targets: [
-        .target(name: "AETHERCore", path: "Sources/AETHERCore"),
-        .testTarget(name: "AETHERCoreTests", dependencies: ["AETHERCore"], path: "Tests/AETHERCoreTests")
+        .target(name: "AETHERCore", path: "Sources/AETHERCore",
+                resources: [.copy("Resources/eq_headphones.json")]),
+        .testTarget(name: "AETHERCoreTests", dependencies: ["AETHERCore"], path: "Tests/AETHERCoreTests",
+                    resources: [.copy("Fixtures")])
     ]
 )

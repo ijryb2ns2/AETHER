@@ -10,11 +10,12 @@
 import SwiftUI
 
 enum RootTab: String, Hashable, CaseIterable {
-    case listen, library, about
+    case listen, library, settings, about
     var title: String {
         switch self {
         case .listen: return "Listen"
         case .library: return "Library"
+        case .settings: return "Settings"
         case .about: return "About"
         }
     }
@@ -22,6 +23,7 @@ enum RootTab: String, Hashable, CaseIterable {
         switch self {
         case .listen: return "waveform"
         case .library: return "music.note.list"
+        case .settings: return "gearshape"
         case .about: return "info.circle"
         }
     }
@@ -29,6 +31,8 @@ enum RootTab: String, Hashable, CaseIterable {
 
 struct ContentView: View {
     @EnvironmentObject var player: FakePlayer
+    @EnvironmentObject private var favorites: FavoriteTracks
+    @EnvironmentObject private var youtube: YouTubeMusicAccount
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var selection: RootTab? = .listen
     @State private var showNowPlaying = false
@@ -55,6 +59,7 @@ struct ContentView: View {
         }
         .background(Ink.black.ignoresSafeArea())
         .tint(.white)
+        .task { await youtube.restoreSession() }
         // iPad hides the status strip and reaches the top edge (as it did before).
         // iPhone keeps its top safe area (nothing under the sensor housing) and
         // the system's clock/battery in the black strip above the content.
@@ -63,6 +68,8 @@ struct ContentView: View {
         .fullScreenCover(isPresented: $showNowPlaying) {
             NowPlayingView(onClose: { showNowPlaying = false })
                 .environmentObject(player)
+                .environmentObject(favorites)
+                .environmentObject(youtube)
                 .statusBarHidden(true)
         }
     }
@@ -156,6 +163,12 @@ struct ContentView: View {
                         onToggleSidebar: toggleSidebar,
                         showsSidebarToggle: toggleVisible,
                         bottomClearance: clearance)
+        case .settings:
+            SettingsView(sidebarExpanded: sidebarExpanded,
+                         onToggleSidebar: toggleSidebar,
+                         onOpenNowPlaying: { showNowPlaying = true },
+                         showsSidebarToggle: toggleVisible,
+                         bottomClearance: compact ? 172 : 100)
         case .about:
             LicenseView(sidebarExpanded: sidebarExpanded,
                         onToggleSidebar: toggleSidebar,

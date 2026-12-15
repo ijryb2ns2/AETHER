@@ -20,9 +20,13 @@ def collect():
         for f in sorted(files):
             full = os.path.join(dirpath, f)
             rel = os.path.relpath(full, ROOT)
+            if rel == "Sources/AETHER/Resources/Assets.xcassets":
+                continue  # added once below as a folder reference
             if f.endswith(".swift"):
                 swift.append(rel)
-            else:
+            elif rel.startswith("Sources/AETHER/"):
+                # Resources of the AETHERCore package (its asset bundle) are packed by SwiftPM /
+                # the sync'd package, not copied loose into the app.
                 resources.append(rel)
     # Add the asset catalog as one folder reference.
     assets = os.path.join(ROOT, "Sources/AETHER/Resources/Assets.xcassets")
@@ -148,11 +152,25 @@ def main():
     lines.append("\t\t\tisa = PBXGroup;")
     lines.append("\t\t\tchildren = (")
     for rel in by_dir.get("Sources/AETHERCore", []):
+        if rel.startswith("Sources/AETHERCore/Resources/"):
+            continue
         lines.append(f'\t\t\t\t{file_refs[rel]} /* {os.path.basename(rel)} */,')
+    if any(rel.startswith("Sources/AETHERCore/Resources/") for rel in file_refs):
+        lines.append(f'\t\t\t\t{uuid_for("group:AETHERCoreResources")} /* Resources */,')
     lines.append("\t\t\t);")
     lines.append("\t\t\tpath = AETHERCore;")
     lines.append("\t\t\tsourceTree = \"<group>\";")
     lines.append("\t\t};")
+    if any(rel.startswith("Sources/AETHERCore/Resources/") for rel in file_refs):
+        lines.append(f'\t\t{uuid_for("group:AETHERCoreResources")} /* Resources */ = {{')
+        lines.append("\t\t\tisa = PBXGroup;")
+        lines.append("\t\t\tchildren = (")
+        for rel in by_dir.get("Sources/AETHERCore/Resources", []):
+            lines.append(f'\t\t\t\t{file_refs[rel]} /* {os.path.basename(rel)} */,')
+        lines.append("\t\t\t);")
+        lines.append("\t\t\tpath = Resources;")
+        lines.append("\t\t\tsourceTree = \"<group>\";")
+        lines.append("\t\t};")
     # App group (flat + subgroups simplified: list all AETHER files, Resources folder)
     lines.append(f'\t\t{group_app} /* AETHER */ = {{')
     lines.append("\t\t\tisa = PBXGroup;")
@@ -163,13 +181,14 @@ def main():
     # DesignSystem / Views / Player as subgroups
     for sub, gid in [("DesignSystem", uuid_for("group:DesignSystem")),
                      ("Views", uuid_for("group:Views")),
-                     ("Player", uuid_for("group:Player"))]:
+                     ("Player", uuid_for("group:Player")),
+                     ("Services", uuid_for("group:Services"))]:
         lines.append(f'\t\t\t\t{gid} /* {sub} */,')
     lines.append("\t\t\t);")
     lines.append("\t\t\tpath = AETHER;")
     lines.append("\t\t\tsourceTree = \"<group>\";")
     lines.append("\t\t};")
-    for sub in ["DesignSystem", "Views", "Player"]:
+    for sub in ["DesignSystem", "Views", "Player", "Services"]:
         gid = uuid_for(f"group:{sub}")
         lines.append(f'\t\t{gid} /* {sub} */ = {{')
         lines.append("\t\t\tisa = PBXGroup;")

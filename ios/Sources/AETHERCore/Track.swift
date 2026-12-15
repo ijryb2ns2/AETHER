@@ -74,6 +74,12 @@ public struct Track: Hashable, Equatable, Sendable, Identifiable {
     public let year: Int?
     public let plays: String?
     public let available: Bool
+    /// How the source wants the track started (its playlist or radio), when it says.
+    public let context: PlayContext?
+    /// The detail line as the source writes it, when it differs from the artist names.
+    public let subtitle: String?
+    /// The track's own entry id inside a playlist (the service's `setVideoId`), for removing it.
+    public let entryId: String?
 
     public init(
         id: MediaId,
@@ -87,12 +93,16 @@ public struct Track: Hashable, Equatable, Sendable, Identifiable {
         trackNumber: Int? = nil,
         year: Int? = nil,
         plays: String? = nil,
-        available: Bool = true
+        available: Bool = true,
+        context: PlayContext? = nil,
+        subtitle: String? = nil,
+        entryId: String? = nil
     ) {
         self.id = id; self.title = title; self.artists = artists; self.album = album
         self.durationMs = durationMs; self.artwork = artwork; self.kind = kind
         self.explicit = explicit; self.trackNumber = trackNumber; self.year = year
         self.plays = plays; self.available = available
+        self.context = context; self.subtitle = subtitle; self.entryId = entryId
     }
 
     public var artistLine: String { artists.map(\.name).joined(separator: ", ") }
