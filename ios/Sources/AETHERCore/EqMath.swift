@@ -6,7 +6,7 @@
 
 import Foundation
 
-public enum EqShape: String, Sendable, CaseIterable {
+public enum EqShape: String, Sendable, CaseIterable, Codable {
     case peak, lowShelf, highShelf, lowPass, highPass
 }
 

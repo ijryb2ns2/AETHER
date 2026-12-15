@@ -595,10 +595,18 @@ public final class KuGou: LyricsLibrary, @unchecked Sendable {
             return Self.stamped.firstMatch(in: line, range: NSRange(location: 0, length: ns.length)) != nil
         }
         if lines.isEmpty { return "" }
-        let headRange = (0...min(30, lines.count - 1)).reversed()
-        let head = headRange.first { isCreditLine(lines[$0]) }.map { $0 + 1 } ?? 0
+        // The last credit line among the first thirty-one, cut with everything above it.
+        var head = 0
+        for i in 0...min(30, lines.count - 1) where isCreditLine(lines[i]) { head = i + 1 }
         let body = Array(lines.dropFirst(head))
-        let tail = (0...min(30, max(body.count - 1, 0))).first { body.indices.contains(body.count - 1 - $0) && isCreditLine(body[body.count - 1 - $0]) }.map { $0 + 1 } ?? 0
+        // The nearest credit line counting back from the end, cut with the lines under it.
+        var tail = 0
+        if !body.isEmpty {
+            for k in 0...min(30, body.count - 1) where isCreditLine(body[body.count - 1 - k]) {
+                tail = k + 1
+                break
+            }
+        }
         return body.dropLast(tail).joined(separator: "\n")
     }
 
@@ -654,19 +662,27 @@ public final class LyricsChain: LyricsProvider, @unchecked Sendable {
         let asked = libraries()
         if asked.isEmpty { return .notFound }
         let answers = Answers(count: asked.count)
-        return await withTaskGroup(of: (Int, ProviderAnswer).self) { group -> ProviderAnswer in
+        let deadline = DispatchTime.now().uptimeNanoseconds + UInt64(budgetMs) * 1_000_000
+        return await withTaskGroup(of: (Int, ProviderAnswer)?.self) { group -> ProviderAnswer in
             for (i, provider) in asked.enumerated() {
                 group.addTask {
                     let answer = await Self.safeLookup(provider, request)
                     return (i, answer)
                 }
             }
+            // The wait is raced against the clock by a task of its own, which reports no answer
+            // when the budget is gone: no provider can hold the chain past its deadline.
+            group.addTask {
+                let now = DispatchTime.now().uptimeNanoseconds
+                if deadline > now { try? await Task.sleep(nanoseconds: deadline - now) }
+                return nil
+            }
             var best: Kept?
             var waitedOut = false
-            let deadline = DispatchTime.now().uptimeNanoseconds + UInt64(budgetMs) * 1_000_000
             // Take answers as they arrive, but never wait past the budget: after that, whatever is
             // in hand is the answer (the remaining tasks are cancelled).
-            while let (index, answer) = await Self.next(group: group, deadline: deadline) {
+            while let item = await group.next() {
+                guard let (index, answer) = item else { waitedOut = true; break }
                 answers.set(index, answer)
                 if case .found(let lyrics, let credit) = answer, fits(lyrics, request) {
                     let kept = Kept(index: index, rank: rank(lyrics),
@@ -681,37 +697,18 @@ public final class LyricsChain: LyricsProvider, @unchecked Sendable {
                         return holding.answer
                     }
                 }
+                // Every provider has answered: nothing else is coming, so the clock can stop here.
+                if asked.indices.allSatisfy({ answers.has($0) }) { break }
             }
-            // Timed out or all in.
-            waitedOut = self.waitedOut
             group.cancelAll()
             if let best { return best.answer }
             return waitedOut ? .failed : verdict(answers.list(count: asked.count))
         }
     }
 
-    private var waitedOut = false
-
     private static func safeLookup(_ provider: any LyricsProvider, _ request: LyricsRequest) async -> ProviderAnswer {
         if Task.isCancelled { return .failed }
         return await provider.lookup(request)
-    }
-
-    private static func next(group: TaskGroup<(Int, ProviderAnswer)>,
-                             deadline: UInt64) async -> (Int, ProviderAnswer)? {
-        await withTaskGroup(of: (Int, ProviderAnswer)?.self) { inner in
-            inner.addTask { await group.next() }
-            inner.addTask {
-                let now = DispatchTime.now().uptimeNanoseconds
-                if deadline > now {
-                    try? await Task.sleep(nanoseconds: deadline - now)
-                }
-                return nil
-            }
-            let first = await inner.next()
-            inner.cancelAll()
-            return first ?? nil
-        }
     }
 
     private func couldBeat(_ provider: any LyricsProvider, index: Int, best: Kept) -> Bool {
