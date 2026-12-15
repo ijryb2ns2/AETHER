@@ -200,11 +200,6 @@ final class YouTubeMusicAccount: ObservableObject {
             canLoadMoreSearch = false
             return
         }
-        guard store.load() != nil else {
-            searchResults = []
-            searchError = "Sign in to search YouTube Music."
-            return
-        }
         isSearching = true
         searchError = nil
         defer { isSearching = false }
@@ -245,11 +240,6 @@ final class YouTubeMusicAccount: ObservableObject {
     // MARK: Home
 
     func refreshHome() async {
-        guard store.load() != nil else {
-            homeShelves = []
-            homeError = "Sign in to load your personalized YouTube Music home."
-            return
-        }
         isLoadingHome = true
         homeError = nil
         defer { isLoadingHome = false }
@@ -438,10 +428,6 @@ final class YouTubeMusicAccount: ObservableObject {
 
     /// The songs of a home collection (album, artist's top songs, playlist, podcast) in order.
     func fetchVideos(for item: YouTubeMusicHomeItem) async -> [YouTubePlaylistVideo] {
-        guard store.load() != nil else {
-            errorMessage = "Sign in to load this YouTube Music collection."
-            return []
-        }
         guard let collection = item.collection else { return [] }
         let tracks: [Track]
         switch collection {

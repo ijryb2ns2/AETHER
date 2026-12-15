@@ -13,6 +13,7 @@
 // Split-view, multitasking, iPhone and iPad sizes all flow through GeometryReader.
 // GPL-3.0 — AETHER (GHOSTxASR/AETHER).
 
+import AVFoundation
 import SwiftUI
 import UIKit
 
@@ -55,10 +56,10 @@ struct NowPlayingView: View {
         } message: {
             Text("AETHER can open playlists in YouTube Music, but does not control Cast devices in this version.")
         }
-        .alert("Music video isn’t available yet", isPresented: $showVideoInfo) {
+        .alert("No video for this song", isPresented: $showVideoInfo) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Audio is playing here in AETHER. Native synchronized video playback is still being implemented.")
+            Text(player.playbackError ?? "The service didn’t offer pictures for this recording. The sound plays on.")
         }
     }
 
@@ -184,7 +185,9 @@ struct NowPlayingView: View {
     private func coverView(width: CGFloat, height: CGFloat? = nil) -> some View {
         let artwork = player.currentTrack.artwork.url(px: 800) ?? "statue-hera"
         return Group {
-            if let url = URL(string: artwork), url.scheme == "https" {
+            if player.showsVideo {
+                VideoSurface(player: player.surfacePlayer)
+            } else if let url = URL(string: artwork), url.scheme == "https" {
                 AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { Ink.coal }
             } else if let image = UIImage(named: artwork) {
                 Image(uiImage: image).resizable().scaledToFill()
@@ -270,9 +273,11 @@ struct NowPlayingView: View {
                 Button { showLyrics = true } label: {
                     Label("Lyrics", systemImage: "text.quote")
                 }
-                Button { showVideoInfo = true } label: {
-                    Label("Video", systemImage: "play.rectangle")
+                Button { toggleVideo() } label: {
+                    Label(player.showsVideo ? "Cover" : "Video",
+                          systemImage: player.showsVideo ? "photo" : "play.rectangle")
                 }
+                .opacity(player.canShowVideo ? 1 : 0.5)
                 Button { showCastInfo = true } label: {
                     Label("Cast", systemImage: "tv")
                 }
@@ -346,5 +351,41 @@ struct NowPlayingView: View {
         guard let ms else { return "--:--" }
         let s = Int(ms / 1000)
         return String(format: "%d:%02d", s / 60, s % 60)
+    }
+
+    // MARK: - Video
+
+    /// The pictures of the song being played, drawn by the player that plays its sound.
+    private func toggleVideo() {
+        guard player.canShowVideo else {
+            showVideoInfo = true
+            return
+        }
+        player.toggleVideo()
+    }
+}
+
+/// An `AVPlayerLayer` in SwiftUI: the service's pictures are silent and joined to the audio, so the
+/// layer draws from the same player the transport already drives.
+struct VideoSurface: UIViewRepresentable {
+    let player: AVPlayer?
+
+    func makeUIView(context: Context) -> PlayerLayerView {
+        let view = PlayerLayerView()
+        view.backgroundColor = .black
+        view.attach(player)
+        return view
+    }
+
+    func updateUIView(_ view: PlayerLayerView, context: Context) { view.attach(player) }
+}
+
+final class PlayerLayerView: UIView {
+    override class var layerClass: AnyClass { AVPlayerLayer.self }
+    private var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+
+    func attach(_ player: AVPlayer?) {
+        if playerLayer.player !== player { playerLayer.player = player }
+        playerLayer.videoGravity = .resizeAspect
     }
 }

@@ -48,6 +48,14 @@ enum StreamResolveError: LocalizedError {
     }
 }
 
+/// A song's pictures, without its sound: the audio it is joined to comes from `YouTubeAudioStream`.
+struct YouTubeVideoStream: Sendable {
+    let url: URL
+    let headers: [String: String]
+    let width: Int
+    let height: Int
+}
+
 final class YouTubeMusicStreamResolver: @unchecked Sendable {
     private let resolver: YTStreamResolver
 
@@ -62,6 +70,13 @@ final class YouTubeMusicStreamResolver: @unchecked Sendable {
               videoID.range(of: #"^[A-Za-z0-9_-]{6,20}$"#, options: .regularExpression) != nil else {
             throw StreamResolveError.invalidVideoID
         }
+        // Some rows the service lists are pages, not recordings: an album's own MPRE id, a playlist
+        // (MPLA…, OLAK…), a browse tab. The service serves no audio for them, and the bare
+        // "unavailable" that came back read like a broken app rather than an unplayable row.
+        let pagePrefixes = ["MPRE", "MPLA", "MPED", "MPTE", "OLAK", "FEmusic"]
+        guard !pagePrefixes.contains(where: { videoID.hasPrefix($0) }) else {
+            throw StreamResolveError.unavailable("this row opens a page rather than playing a recording")
+        }
         switch await resolver.resolve(videoId: videoID, preferMP4: true) {
         case .success(let stream):
             guard let url = URL(string: stream.url) else { throw StreamResolveError.noPlayableFormat }
@@ -74,6 +89,26 @@ final class YouTubeMusicStreamResolver: @unchecked Sendable {
             case .offline: throw StreamResolveError.offline
             case .rateLimited(let ms): throw StreamResolveError.rateLimited(retryAfterSeconds: ms.map { $0 / 1000 })
             case .notPlayable(let reason): throw StreamResolveError.unavailable(reason ?? "unavailable")
+            case .notFound: throw StreamResolveError.unavailable("removed")
+            case .authRequired, .authExpired: throw StreamResolveError.unavailable("sign-in required")
+            case .network, .server: throw StreamResolveError.unavailable("unavailable")
+            }
+        }
+    }
+
+    /// A song's pictures at most `height` lines high. The service serves them silent, so the
+    /// player joins them to `resolve(videoID:)`'s sound.
+    func resolveVideo(videoID: String, height: Int = 720) async throws -> YouTubeVideoStream {
+        switch await resolver.video(videoId: videoID, maxHeight: height) {
+        case .success(let stream):
+            guard let url = URL(string: stream.url) else { throw StreamResolveError.noPlayableFormat }
+            return YouTubeVideoStream(url: url, headers: stream.headers,
+                                      width: stream.width, height: stream.height)
+        case .failure(let error):
+            switch error {
+            case .offline: throw StreamResolveError.offline
+            case .rateLimited(let ms): throw StreamResolveError.rateLimited(retryAfterSeconds: ms.map { $0 / 1000 })
+            case .notPlayable(let reason): throw StreamResolveError.unavailable(reason ?? "no video")
             case .notFound: throw StreamResolveError.unavailable("removed")
             case .authRequired, .authExpired: throw StreamResolveError.unavailable("sign-in required")
             case .network, .server: throw StreamResolveError.unavailable("unavailable")
