@@ -101,7 +101,8 @@ public final class URLSessionMediaHTTP: YTMediaHTTP, @unchecked Sendable {
         do {
             let (data, response) = try await session.data(for: request)
             guard let http = response as? HTTPURLResponse else { throw YTMediaHTTPError(offline: false) }
-            let retryAfter = http.value(forHTTPHeaderField: "Retry-After")?.trimmingCharacters(in: .whitespaces)
+            let retryAfter = http.value(forHTTPHeaderField: "Retry-After")
+                .map { $0.trimmingCharacters(in: .whitespaces) }
                 .flatMap { Int64($0) }
             let capped = data.count > 12 * 1024 * 1024 ? Data(data.prefix(12 * 1024 * 1024)) : data
             return YTHTTPResponse(code: http.statusCode, body: capped, retryAfterSeconds: retryAfter)
@@ -284,11 +285,11 @@ public actor YTStreamResolver {
                 verdict = .network
                 continue
             }
-            let formats = YTJson.arr(YTJson.at(json, "streamingData", "adaptiveFormats"))?
+            let formats: [[String: Any]] = YTJson.arr(YTJson.at(json, "streamingData", "adaptiveFormats"))
                 .compactMap { $0 as? [String: Any] }
                 .filter { (YTJson.str(YTJson.at($0, "mimeType")) ?? "").hasPrefix("video/") && YTJson.str(YTJson.at($0, "url")) != nil }
                 .filter { let h = YTJson.long(YTJson.at($0, "height")) ?? 0; return h >= 1 && h <= Int64(maxHeight) }
-                .filter { Self.codecRank($0) > 0 } ?? []
+                .filter { Self.codecRank($0) > 0 }
             let ranked = formats.sorted { a, b in
                 let ha = YTJson.long(YTJson.at(a, "height")) ?? 0, hb = YTJson.long(YTJson.at(b, "height")) ?? 0
                 if ha != hb { return ha > hb }
@@ -374,7 +375,7 @@ public actor YTStreamResolver {
             return .failure(.server(nil))
         }
 
-        let formats = YTJson.arr(YTJson.at(json, "streamingData", "adaptiveFormats"))?
+        let formats: [[String: Any]] = YTJson.arr(YTJson.at(json, "streamingData", "adaptiveFormats"))
             .compactMap { $0 as? [String: Any] }
             .filter { (YTJson.str(YTJson.at($0, "mimeType")) ?? "").hasPrefix("audio/") && YTJson.str(YTJson.at($0, "url")) != nil }
             // Dynamic-range-compressed copies are quieter, flatter versions of the same track.
@@ -382,7 +383,7 @@ public actor YTStreamResolver {
                 if YTJson.bool(YTJson.at(format, "isDrc")) == true { return false }
                 if let xtags = YTJson.str(YTJson.at(format, "xtags")), xtags.lowercased().contains("drc") { return false }
                 return true
-            } ?? []
+            }
         if formats.isEmpty { return .failure(.notPlayable("no audio")) }
         let ranked: [[String: Any]]
         if efficient {

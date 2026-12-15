@@ -150,9 +150,9 @@ public final class LrclibProvider: LyricsProvider, @unchecked Sendable {
         case .notFound:
             if let plainExact { return answer(plainExact) }
             return .notFound
-        case .problem(let answer):
+        case .problem(let problem):
             if let plainExact { return answer(plainExact) }
-            return answer
+            return problem
         }
     }
 

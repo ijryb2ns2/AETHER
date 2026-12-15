@@ -480,8 +480,9 @@ public enum YTMusicParser {
                 if let panel = at(counterpart, "counterpartRenderer", "playlistPanelVideoRenderer") { panels.append(panel) }
             }
             for panel in panels {
-                guard let id = str(at(panel, "videoId")) else { continue }
-                guard let ms = text(at(panel, "lengthText")).map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) }).flatMap { parseDuration($0) } else { continue }
+                guard let id = str(at(panel, "videoId")),
+                      let label = text(at(panel, "lengthText")) else { continue }
+                guard let ms = parseDuration(label.trimmingCharacters(in: .whitespacesAndNewlines)) else { continue }
                 if out[id] == nil { out[id] = ms }
             }
         }
@@ -720,8 +721,9 @@ public enum YTMusicParser {
 
     public static func lyrics(_ json: Any?) -> YTLyrics? {
         guard let shelf = findFirst(json, "musicDescriptionShelfRenderer") else { return nil }
-        guard let text = text(at(shelf, "description"))?.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
-        return YTLyrics(text: text, source: text(at(shelf, "footer"))?.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard let body = text(at(shelf, "description"))?.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
+        let footer = text(at(shelf, "footer"))?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return YTLyrics(text: body, source: footer)
     }
 
     // MARK: - The account (signed in)

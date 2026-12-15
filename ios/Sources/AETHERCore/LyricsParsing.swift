@@ -10,6 +10,13 @@ import Foundation
 import FoundationXML
 #endif
 
+extension NSRegularExpression {
+    /// Every match in `text`, as the ranges callers walk: the same list `matches(in:range:)` gives.
+    func findAll(in text: String, range: NSRange) -> [NSTextCheckingResult] {
+        matches(in: text, options: [], range: range)
+    }
+}
+
 // MARK: - LRC
 
 public enum LrcParser {

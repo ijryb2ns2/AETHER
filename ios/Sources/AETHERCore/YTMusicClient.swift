@@ -116,7 +116,8 @@ public final class URLSessionTransport: YTTransport, @unchecked Sendable {
         do {
             let (data, response) = try await session.data(for: request)
             guard let http = response as? HTTPURLResponse else { throw YTTransportError(offline: false) }
-            let retryAfter = http.value(forHTTPHeaderField: "Retry-After")?.trimmingCharacters(in: .whitespaces)
+            let retryAfter = http.value(forHTTPHeaderField: "Retry-After")
+                .map { $0.trimmingCharacters(in: .whitespaces) }
                 .flatMap { Int64($0) }
             let capped = data.count > 12 * 1024 * 1024 ? Data(data.prefix(12 * 1024 * 1024)) : data
             return YTHTTPResponse(code: http.statusCode, body: capped, retryAfterSeconds: retryAfter)
