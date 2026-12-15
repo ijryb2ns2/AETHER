@@ -40,7 +40,13 @@ permissions:
 jobs:
   build-ipa:
     name: Build unsigned IPA
-    runs-on: macos-15
+    # macOS arm64 hosted runners are frequently queued for 15+ minutes (and
+    # sometimes cancelled for lack of a runner) when GitHub is short on
+    # capacity, which is the case today. The Intel image ships the same Xcode
+    # toolchain and is not subject to that arm64 backlog, so the unsigned IPA
+    # still builds promptly. The resulting IPA is arm64-only anyway
+    # (ARCHS is the device SDK's, not the runner's).
+    runs-on: macos-15-intel
     steps:
       - name: Checkout
         uses: actions/checkout@v4
