@@ -1,5 +1,6 @@
 // MiniPlayerView.swift — AETHER (iOS)
 // Bottom control strip with no bright glass outline; tap metadata to open Now Playing.
+// Works on both widths: on iPhone it sits above the bottom glass tab bar.
 // GPL-3.0 — AETHER.
 
 import SwiftUI
@@ -8,6 +9,7 @@ import UIKit
 struct MiniPlayerView: View {
     @EnvironmentObject var player: FakePlayer
     var onTap: () -> Void = {}
+    var bottomPadding: CGFloat = 12
 
     var body: some View {
         HStack(spacing: 12) {
@@ -40,7 +42,7 @@ struct MiniPlayerView: View {
         // blends into artwork instead of looking like a separate grey card.
         .background(Ink.black.opacity(0.58), in: Capsule())
         .padding(.horizontal, Ink.edgePadding)
-        .padding(.bottom, 12)
+        .padding(.bottom, bottomPadding)
     }
 
     private func playbackButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
@@ -56,9 +58,12 @@ struct MiniPlayerView: View {
     }
 
     private var cover: some View {
-        Group {
-            if let img = UIImage(named: player.currentTrack.artwork.url(px: 200) ?? "statue-hera") {
-                Image(uiImage: img).resizable().scaledToFill()
+        let artwork = player.currentTrack.artwork.url(px: 200) ?? "statue-hera"
+        return Group {
+            if let url = URL(string: artwork), url.scheme == "https" {
+                AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { Ink.coal }
+            } else if let image = UIImage(named: artwork) {
+                Image(uiImage: image).resizable().scaledToFill()
             } else { Ink.coal }
         }
         .frame(width: 40, height: 40)

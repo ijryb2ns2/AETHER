@@ -74,4 +74,45 @@ final class LayoutTests: XCTestCase {
         XCTAssertEqual(GridLayout.columns(width: 1000), 3)
         XCTAssertEqual(GridLayout.columns(width: 1366), 4)
     }
+
+    // iPhone + iPad interface: same content-width rules drive both devices.
+    func testAlbumColumnsOnPhoneAndPad() {
+        XCTAssertEqual(GridLayout.albumColumns(width: 280), 1)   // iPhone SE content
+        XCTAssertEqual(GridLayout.albumColumns(width: 353), 2)   // iPhone 15 content
+        XCTAssertEqual(GridLayout.albumColumns(width: 410), 2)   // iPhone Pro Max content
+        XCTAssertEqual(GridLayout.albumColumns(width: 460), 2)   // iPad portrait, sidebar shown
+        XCTAssertEqual(GridLayout.albumColumns(width: 664), 3)   // 12.9" iPad portrait, sidebar shown
+        XCTAssertEqual(GridLayout.albumColumns(width: 780), 3)   // iPad portrait, full width
+        XCTAssertEqual(GridLayout.albumColumns(width: 820), 3)   // iPad landscape, sidebar shown
+        XCTAssertEqual(GridLayout.albumColumns(width: 1140), 4)  // 11" iPad landscape, full width
+        XCTAssertEqual(GridLayout.albumColumns(width: 1326), 4)  // 12.9" iPad landscape, full width
+    }
+    func testLibraryColumnsOnPhoneAndPad() {
+        XCTAssertEqual(GridLayout.libraryColumns(width: 353), 1)
+        XCTAssertEqual(GridLayout.libraryColumns(width: 460), 1)
+        XCTAssertEqual(GridLayout.libraryColumns(width: 664), 2)
+        XCTAssertEqual(GridLayout.libraryColumns(width: 780), 2)
+    }
+    func testShellChromeFollowsAvailableWidth() {
+        XCTAssertEqual(ShellLayout.chrome(compactWidth: true), .bottomTabBar)   // iPhone, Slide Over
+        XCTAssertEqual(ShellLayout.chrome(compactWidth: false), .sidebar)       // iPad full screen
+    }
+    func testStackedMetricsCompactOnPhoneRoomierOnPad() {
+        // iPhone 15 portrait: compact tuning so the whole instrument fits one screen.
+        let phone = NowPlayingLayout.stackedMetrics(width: 393)
+        XCTAssertTrue(phone.compact)
+        XCTAssertEqual(phone.spacing, 8, accuracy: 0.001)
+        XCTAssertLessThan(phone.dialHeight, 180)
+        XCTAssertLessThan(phone.coverHeightFraction, 0.52)
+        // iPad portrait: the original roomier stacked layout, unchanged.
+        let pad = NowPlayingLayout.stackedMetrics(width: 820)
+        XCTAssertFalse(pad.compact)
+        XCTAssertEqual(pad.spacing, 16, accuracy: 0.001)
+        XCTAssertEqual(pad.dialHeight, 180, accuracy: 0.001)
+        XCTAssertEqual(pad.coverHeightFraction, 0.52, accuracy: 0.001)
+        // Phone cover fits the width with the 20pt edge padding on both sides.
+        let cover = NowPlayingLayout.stackedCoverSize(width: 393, height: 852)
+        XCTAssertGreaterThan(cover, 120)
+        XCTAssertLessThanOrEqual(cover, 393 - 40)
+    }
 }
