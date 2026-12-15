@@ -40,7 +40,13 @@ permissions:
 jobs:
   build-ipa:
     name: Build unsigned IPA
-    runs-on: macos-15
+    # macOS arm64 hosted runners are frequently queued for 15+ minutes (and
+    # sometimes cancelled for lack of a runner) when GitHub is short on
+    # capacity, which is the case today. The Intel image ships the same Xcode
+    # toolchain and is not subject to that arm64 backlog, so the unsigned IPA
+    # still builds promptly. The resulting IPA is arm64-only anyway
+    # (ARCHS is the device SDK's, not the runner's).
+    runs-on: macos-15-intel
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -53,7 +59,12 @@ jobs:
           xcodebuild -version
           swift --version
 
+      # Both failures are wanted in one run: the core is fixed by what the tests say, the app by
+      # what xcodebuild says, and waiting for one before seeing the other wastes a runner each time.
+      # Each step records its own outcome; the last step fails the job if either did.
       - name: Core tests (SwiftPM)
+        id: core-tests
+        continue-on-error: true
         working-directory: ios
         run: |
           set +e
@@ -63,14 +74,29 @@ jobs:
           if [ "$test_status" -ne 0 ]; then
             echo "--- Last SwiftPM output in the GitHub job log ---"
             tail -n 35 "$RUNNER_TEMP/swift-test.log"
-            # Publish the tail in check-run annotations so it remains readable
-            # via GitHub's API even if the external Actions log/artifact hosts
-            # are unreachable from this environment.
+            # Publish the diagnostics in check-run annotations so they remain readable
+            # via GitHub's API even if the external Actions log/artifact hosts are
+            # unreachable from this environment. Compiler errors come FIRST in the
+            # log and SwiftPM ends a failed build with a bare `error: fatalError`,
+            # so a tail-only filter would show that summary and hide the cause.
             python3 - "$RUNNER_TEMP/swift-test.log" <<'PY'
           import pathlib, sys
-          lines = pathlib.Path(sys.argv[1]).read_text(errors="replace").splitlines()[-25:]
+          lines = pathlib.Path(sys.argv[1]).read_text(errors="replace").splitlines()
           escape = lambda s: s.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-          print("::error title=SwiftPM test diagnostics::" + "%0A".join(escape(line) for line in lines))
+          def say(kind, title, text):
+              print("::" + kind + " title=" + title + "::" + escape(text))
+
+          errors = [l.strip() for l in lines if l.lstrip().startswith("error:") or ": error: " in l]
+          # `error: fatalError` is SwiftPM's summary of a failed build; useful only if alone.
+          real = [l for l in errors if l != "error: fatalError"]
+          if real:
+              say("error", "SwiftPM errors", "\n".join(real[:20])[:6000])
+          failing = [l.strip() for l in lines if "Test Case" in l and " failed" in l]
+          if failing:
+              say("error", "SwiftPM failing tests", "\n".join(failing[:20])[:6000])
+          if errors:
+              say("error", "SwiftPM error summary", "\n".join(errors[:10])[:2000])
+          say("error", "SwiftPM tail", "\n".join(lines[-15:])[:6000])
           PY
           fi
           exit "$test_status"
@@ -91,6 +117,8 @@ jobs:
           retention-days: 7
 
       - name: Build unsigned app for device
+        id: app-build
+        continue-on-error: true
         run: |
           set +e
           xcodebuild -project ios/AETHER-iOS.xcodeproj \
@@ -111,10 +139,13 @@ jobs:
             python3 - "$RUNNER_TEMP/xcodebuild.log" <<'PY'
           import pathlib, sys
           all_lines = pathlib.Path(sys.argv[1]).read_text(errors="replace").splitlines()
-          errors = [line for line in all_lines if "error:" in line or "warning:" in line]
-          lines = errors[-20:] or all_lines[-25:]
           escape = lambda s: s.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-          print("::error title=Xcode build diagnostics::" + "%0A".join(escape(line) for line in lines))
+          def say(kind, title, text):
+              print("::" + kind + " title=" + title + "::" + escape(text))
+          errors = [l.strip() for l in all_lines if "error:" in l]
+          if errors:
+              say("error", "Xcode build errors", "\n".join(errors[:25])[:6000])
+          say("error", "Xcode build tail", "\n".join(all_lines[-20:])[:6000])
           PY
           fi
           if [ "$build_status" -ne 0 ]; then exit "$build_status"; fi
@@ -122,6 +153,7 @@ jobs:
           ls -lh build/DerivedData/Build/Products/Release-iphoneos/
 
       - name: Package unsigned IPA
+        if: steps.app-build.outcome == 'success'
         run: |
           set -euo pipefail
           APP="$(find build/DerivedData/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -n 1)"
@@ -137,6 +169,7 @@ jobs:
           unzip -l AETHER-iOS.ipa | head -n 30
 
       - name: Upload IPA artifact
+        if: steps.app-build.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: AETHER-iOS-unsigned
@@ -145,7 +178,7 @@ jobs:
           if-no-files-found: error
 
       - name: Create GitHub Release on ios-v* tag
-        if: startsWith(github.ref, 'refs/tags/ios-v')
+        if: startsWith(github.ref, 'refs/tags/ios-v') && steps.app-build.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -156,4 +189,15 @@ jobs:
           Install: download AETHER-iOS.ipa, drag it into Sideloadly, enter your Apple ID, Start. Sideloadly signs it locally and installs it on your iPad.
           Free Apple ID: 7-day expiry, max 3 sideloaded apps. Enable Developer Mode on the iPad and Trust the profile after install.
 
-          GPL-3.0 — corresponding source is this repository (ios/). Fake-data UI stage: no audio, no network."
+          GPL-3.0 — corresponding source is this repository (ios/). The app plays YouTube Music through AVPlayer, signs in with a Google account in a WKWebView, and reads timed lyrics from seven providers."
+
+      - name: Fail if the core tests or the app build failed
+        if: always()
+        run: |
+          core="${{ steps.core-tests.outcome }}"
+          app="${{ steps.app-build.outcome }}"
+          echo "core tests: $core, app build: $app"
+          if [ "$core" != "success" ] || [ "$app" != "success" ]; then
+            echo "::error title=iOS job failed::core tests: $core; app build: $app (see the diagnostics above)"
+            exit 1
+          fi
