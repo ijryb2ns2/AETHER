@@ -371,6 +371,7 @@ def main():
         lines.append("\t\t\t\tINFOPLIST_FILE = \"Sources/AETHER/Resources/Info.plist\";")
         lines.append("\t\t\t\tINFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;")
         lines.append("\t\t\t\tINFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;")
+        lines.append("\t\t\t\tINFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = \"UIInterfaceOrientationPortrait\";")
         lines.append("\t\t\t\tINFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = \"UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight\";")
         lines.append("\t\t\t\tIPHONEOS_DEPLOYMENT_TARGET = 17.0;")
         lines.append("\t\t\t\tLD_RUNPATH_SEARCH_PATHS = (")
@@ -382,7 +383,7 @@ def main():
         lines.append("\t\t\t\tPRODUCT_NAME = \"$(TARGET_NAME)\";")
         lines.append("\t\t\t\tSWIFT_EMIT_LOC_STRINGS = YES;")
         lines.append("\t\t\t\tSWIFT_VERSION = 5.0;")
-        lines.append("\t\t\t\tTARGETED_DEVICE_FAMILY = 2;")
+        lines.append("\t\t\t\tTARGETED_DEVICE_FAMILY = \"1,2\";")
         for k, v in extra.items():
             lines.append(f"\t\t\t\t{k} = {v};")
         lines.append("\t\t\t};")

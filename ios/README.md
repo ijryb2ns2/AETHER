@@ -1,8 +1,9 @@
-# AETHER for iPad — iOS (fake-data UI stage)
+# AETHER for iPhone & iPad — iOS (fake-data UI stage)
 
 Independent iOS project. **The Android project is untouched** — this folder is
 additive only (`git status` shows `?? ios/`). No Gradle file, no Android module
-was modified.
+was modified. The Xcode target is **universal** (`TARGETED_DEVICE_FAMILY = "1,2"`):
+one unsigned IPA installs on both iPhone and iPad.
 
 - **Stage:** Phase 2a + 2b — hardcoded fake songs/images drive the UI.
   No YouTube Music, no downloads, no real audio (that is a later phase).
@@ -11,17 +12,33 @@ was modified.
   lives beside the page title (no empty navigation-bar strip); the Listen masthead
   shows a live Pinyon Script clock below “Listen” and above its strapline with a.m./p.m.; the app hides the iPad status bar
   for an edge-to-edge canvas; the mini-player has no bright rim.
+- **Interface (iPhone + iPad, one binary):** the shell is chosen by available
+  width only (`AETHERCore.ShellLayout`, mirroring SwiftUI's size class):
+  - **iPhone / compact width** (also Slide Over and narrow split view): a bottom
+    glass tab bar (Listen · Library · About) like the Android rooms, with the
+    mini player sitting above it; no sidebar toggle; content clears the bar.
+    The top safe area stays reserved so nothing sits under the sensor housing.
+    iPhone is portrait-only (as on Android); iPad keeps all four orientations.
+  - **iPad / regular width** (full screen and wide split view): the existing
+    `NavigationSplitView` sidebar + detail, unchanged, with the in-header toggle.
+  - Grids adapt by content width (`GridLayout.albumColumns` / `libraryColumns`):
+    Listen shows 2 album columns on iPhone (1 on iPhone SE), 3 on iPad portrait,
+    4 on iPad landscape; Library rows are one column on iPhone, two on iPad portrait+.
 - **Layout (2b):** decided by *available size only*
   (`AETHERCore.NowPlayingLayout`), never by device model or a hard
   portrait/landscape flag. Narrow → cover top / controls bottom;
-  wide-and-landscape-shaped → equal-size cover + playback deck; the queue/lyrics sidebar appears only when width ≥ 1100pt.
-  Split-view and multitasking flow through the same rule.
+  compact widths (iPhone, < 500pt) use the compact stacked tuning
+  (`NowPlayingLayout.stackedMetrics`: smaller print, shorter dial, tighter
+  spacing) so dial and controls fit one phone screen; iPad portrait keeps the
+  larger print. Wide-and-landscape-shaped → equal-size cover + playback deck;
+  the queue/lyrics sidebar appears only when width ≥ 1100pt.
+  Split-view, multitasking and both devices flow through the same rule.
 - **License:** GPL-3.0 (repo root `LICENSE`). See "Licenses" below.
 
 ## Requirements
 
 - macOS with Xcode 15+ (Swift 5.9, iOS 17 SDK)
-- iPad (or iPad simulator) running iOS 17+
+- iPhone or iPad (or simulator) running iOS 17+
 - For IPA signing: an Apple Developer account (paid, recommended) or a free
   personal Team (7-day expiry, max 3 apps)
 
@@ -37,7 +54,7 @@ was modified.
 ```sh
 cd ios
 open AETHER-iOS.xcodeproj          # or: xcodebuild -list -project AETHER-iOS.xcodeproj
-# Select an iPad simulator (e.g. iPad Pro 11-inch), Run (Cmd+R).
+# Select an iPhone or iPad simulator (e.g. iPhone 15, iPad Pro 11-inch), Run (Cmd+R).
 # Core logic tests (no Xcode UI needed):
 swift test                          # uses Package.swift (AETHERCore only)
 ```
@@ -48,6 +65,13 @@ Command-line build (simulator):
 xcodebuild -project AETHER-iOS.xcodeproj -scheme AETHER-iOS \
   -destination 'generic/platform=iOS Simulator' build
 ```
+
+## iPhone acceptance checklist
+
+1. **Portrait full-screen** — bottom glass tab bar (Listen · Library · About) with the mini player above it; Listen shows 2 album columns (1 on iPhone SE); nothing scrolls under the tab bar or the sensor housing.
+2. **Now Playing** — compact stacked layout: print, title, dial and transport fit one screen; the queue/lyrics sidebar is not shown (wide layouts only).
+3. **Library / About** — one-column rows; no sidebar toggle (the tab bar is the navigation); About scrolls clear of the tab bar.
+4. **Rotation** — iPhone stays portrait (Info.plist `UISupportedInterfaceOrientations~iphone`).
 
 ## iPad acceptance checklist (2b)
 
@@ -74,10 +98,10 @@ automatic build after an `ios/**` change).
 2. When the run succeeds, open it and download the **AETHER-iOS-unsigned**
    artifact. This artifact is the `.ipa` (GitHub may download it inside a ZIP).
 3. On your computer, extract `AETHER-iOS.ipa`, open Sideloadly, select the IPA,
-   connect the iPad, enter your Apple ID into Sideloadly, and press Start.
+   connect the iPhone or iPad, enter your Apple ID into Sideloadly, and press Start.
    Sideloadly signs locally with your own Apple ID; the GitHub artifact itself
-   is not signed and cannot be installed directly by iPadOS.
-4. Enable Developer Mode and trust the developer profile on the iPad if iOS
+   is not signed and cannot be installed directly by iOS/iPadOS.
+4. Enable Developer Mode and trust the developer profile on the device if iOS
    prompts. A free Apple ID signature typically expires after 7 days; then
    sideload again.
 
@@ -106,12 +130,12 @@ xcodebuild -exportArchive -archivePath build/AETHER.xcarchive \
 # → build/ipa/AETHER-iOS.ipa
 ```
 
-4. Install on a physical iPad: Xcode → Window → Devices and Simulators →
-   select the iPad → + → choose the `.ipa`; or Apple Configurator; or
+4. Install on a physical iPhone or iPad: Xcode → Window → Devices and Simulators →
+   select the device → + → choose the `.ipa`; or Apple Configurator; or
    AltStore/Sideloadly for free-Team signing (re-sign every 7 days).
 5. **Distributing the IPA to anyone else triggers GPL-3.0's source-offer
    duty:** include a link to this repo (corresponding source) wherever the
-   IPA is shared. Private testing on your own iPad does not.
+   IPA is shared. Private testing on your own device does not.
 
 ## Structure
 

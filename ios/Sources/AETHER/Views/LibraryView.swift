@@ -1,5 +1,6 @@
 // LibraryView.swift — AETHER (iOS)
 // Fake-data music library: track rows. Tap plays (fake) and opens Now Playing.
+// One column on iPhone, two on a wide iPad (AETHERCore.GridLayout.libraryColumns).
 // GPL-3.0 — AETHER.
 
 import SwiftUI
@@ -10,23 +11,29 @@ struct LibraryView: View {
     var onOpenNowPlaying: () -> Void = {}
     var sidebarExpanded = true
     var onToggleSidebar: () -> Void = {}
+    var showsSidebarToggle = true
+    var bottomClearance: CGFloat = 100
 
     var body: some View {
         GeometryReader { geo in
+            let compact = geo.size.width < 500
+            let contentWidth = Double(geo.size.width - Ink.edgePadding * 2)
             ZStack {
                 Ink.black
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         HStack(alignment: .center) {
                             Text("Library")
-                                .font(AETHERFont.monument(64))
+                                .font(AETHERFont.monument(compact ? 54 : 64))
                                 .foregroundStyle(.white)
                             Spacer()
-                            SidebarToggleButton(expanded: sidebarExpanded, action: onToggleSidebar)
+                            if showsSidebarToggle {
+                                SidebarToggleButton(expanded: sidebarExpanded, action: onToggleSidebar)
+                            }
                         }
-                        .padding(.top, 24)
+                        .padding(.top, compact ? 12 : 24)
                         Strapline(text: "\(FakeLibrary.tracks.count) songs — fake data")
-                        LazyVGrid(columns: gridColumns(width: geo.size.width), spacing: 8) {
+                        LazyVGrid(columns: gridColumns(contentWidth: contentWidth), spacing: 8) {
                             ForEach(FakeLibrary.tracks) { track in
                                 Button {
                                     player.play(track: track)
@@ -60,7 +67,7 @@ struct LibraryView: View {
                                 .buttonStyle(.plain)
                             }
                         }
-                        .padding(.bottom, 100)
+                        .padding(.bottom, bottomClearance)
                     }
                     .padding(.horizontal, Ink.edgePadding)
                 }
@@ -79,10 +86,9 @@ struct LibraryView: View {
         .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 
-    private func gridColumns(width: CGFloat) -> [GridItem] {
-        // Library rows stay single-column until very wide, then two columns.
-        width >= 900 ? [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
-                     : [GridItem(.flexible(), spacing: 8)]
+    private func gridColumns(contentWidth: Double) -> [GridItem] {
+        let n = GridLayout.libraryColumns(width: contentWidth)
+        return Array(repeating: GridItem(.flexible(), spacing: 8), count: max(1, n))
     }
 
     private func timeString(_ ms: Int64?) -> String {

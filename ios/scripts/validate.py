@@ -74,7 +74,15 @@ with open(os.path.join(ROOT, "Sources/AETHER/Resources/Info.plist"), "rb") as f:
     info = plistlib.load(f)
 check("Info.plist: iPad orientations include landscape",
       "UIInterfaceOrientationLandscapeLeft" in info.get("UISupportedInterfaceOrientations~ipad", []))
+check("Info.plist: iPhone orientations are portrait only",
+      info.get("UISupportedInterfaceOrientations~iphone") == ["UIInterfaceOrientationPortrait"]
+      and info.get("UISupportedInterfaceOrientations") == ["UIInterfaceOrientationPortrait"])
 check("Info.plist: LSRequiresIPhoneOS", info.get("LSRequiresIPhoneOS") is True)
+# Universal app: iPhone + iPad in the target's device family (TARGETED_DEVICE_FAMILY = "1,2").
+check("pbxproj: TARGETED_DEVICE_FAMILY includes iPhone and iPad",
+      pbx.count('TARGETED_DEVICE_FAMILY = "1,2";') >= 2
+      and "TARGETED_DEVICE_FAMILY = 2;" not in pbx,
+      f'universal configs={pbx.count(chr(34) + "1,2" + chr(34))}')
 
 # 4 Assets
 assets_root = os.path.join(ROOT, "Sources/AETHER/Resources/Assets.xcassets")

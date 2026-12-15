@@ -55,10 +55,41 @@ def grid_cols(w):
 check("grid 400->1, 600->2, 1000->3, 1366->4",
       (grid_cols(400), grid_cols(600), grid_cols(1000), grid_cols(1366)) == (1, 2, 3, 4))
 
+# --- iPhone + iPad interface (mirrors Layout.swift GridLayout.albumColumns/libraryColumns)
+def album_cols(w):
+    return 4 if w >= 1100 else 3 if w >= 640 else 2 if w >= 320 else 1
+check("album columns: SE 280->1, iPhone 353->2, Pro Max 410->2, iPad+sidebar 460->2, "
+      "12.9 portrait+sidebar 664->3, iPad portrait 780->3, 1140->4, 1326->4",
+      (album_cols(280), album_cols(353), album_cols(410), album_cols(460), album_cols(664),
+       album_cols(780), album_cols(1140), album_cols(1326)) == (1, 2, 2, 2, 3, 3, 4, 4))
+
+def library_cols(w):
+    return 2 if w >= 640 else 1
+check("library columns: iPhone 353->1, iPad+sidebar 460->1, iPad portrait 664->2, 780->2",
+      (library_cols(353), library_cols(460), library_cols(664), library_cols(780)) == (1, 1, 2, 2))
+
+def shell_chrome(compact_width):
+    return "bottomTabBar" if compact_width else "sidebar"
+check("shell chrome: compact (iPhone/Slide Over) -> bottom tab bar, regular iPad -> sidebar",
+      shell_chrome(True) == "bottomTabBar" and shell_chrome(False) == "sidebar")
+
+# --- Now Playing stacked tuning (mirrors NowPlayingLayout.stackedMetrics)
+def stacked_metrics(w):
+    if w < 500:
+        return dict(compact=True, spacing=10, dial=128, cover_frac=0.37)
+    return dict(compact=False, spacing=16, dial=180, cover_frac=0.52)
+
 def stacked_cover(w, h):
-    return max(120, min(w - 40, h * 0.52))
+    return max(120, min(w - 40, h * stacked_metrics(w)["cover_frac"]))
+
 s = stacked_cover(820, 1180)
 check("stacked cover fits width", 120 < s <= 820 - 40, f"s={s:.0f}")
+check("iPad portrait keeps the original stacked tuning",
+      stacked_metrics(820) == dict(compact=False, spacing=16, dial=180, cover_frac=0.52))
+phone_metrics = stacked_metrics(393)
+check("iPhone stacked tuning is compact and its cover fits the width",
+      phone_metrics["compact"] and 120 < stacked_cover(393, 852) <= 393 - 40,
+      f"cover={stacked_cover(393, 852):.0f}")
 
 # --- EqMath (mirrors EqMath.swift / Equaliser.kt RBJ biquads) ---
 def coeffs(shape, hz, gain_db, q, fs=48000):

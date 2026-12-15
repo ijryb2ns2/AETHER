@@ -4,9 +4,13 @@
 // portrait/landscape flag — Phase 2b acceptance requirement.
 //
 //   Narrow (stacked):  cover on top, title, dial, controls below.
+//                      Compact widths (iPhone, width < 500) use the compact
+//                      tuning in NowPlayingLayout.stackedMetrics so the whole
+//                      instrument fits one phone screen; iPad portrait keeps
+//                      the roomier print.
 //   Wide (columns):    cover | title+dial+controls | queue/lyrics.
 //
-// Split-view, multitasking and iPad sizes all flow through GeometryReader.
+// Split-view, multitasking, iPhone and iPad sizes all flow through GeometryReader.
 // GPL-3.0 — AETHER (GHOSTxASR/AETHER).
 
 import SwiftUI
@@ -33,7 +37,7 @@ struct NowPlayingView: View {
             }
             .background(Ink.black)
         }
-        .background(Ink.black)
+        .background(Ink.black.ignoresSafeArea())
         .statusBarHidden(true)
     }
 
@@ -41,22 +45,23 @@ struct NowPlayingView: View {
 
     private func stacked(width: Double, height: Double) -> some View {
         let cover = NowPlayingLayout.stackedCoverSize(width: width, height: height)
+        let metrics = NowPlayingLayout.stackedMetrics(width: width)
         return ScrollView {
-            VStack(spacing: 16) {
+            VStack(spacing: CGFloat(metrics.spacing)) {
                 header()
                 coverView(width: CGFloat(cover))
-                titleBlock
+                titleBlock(titleSize: CGFloat(metrics.titleSize))
                 ClockDial(progress: player.progress) { player.seek(fraction: $0) }
-                    .frame(height: 180)
+                    .frame(height: CGFloat(metrics.dialHeight))
                     .padding(.horizontal, 24)
                 timeRow
-                controls()
-                    .padding(.vertical, 12)
+                controls(compact: metrics.compact)
+                    .padding(.vertical, metrics.compact ? 4 : 12)
                 Strapline(text: "Fake data — no audio yet")
-                    .padding(.top, 8)
+                    .padding(.top, metrics.compact ? 0 : 8)
             }
             .padding(.horizontal, Ink.edgePadding)
-            .padding(.vertical, 16)
+            .padding(.vertical, CGFloat(metrics.verticalPadding))
         }
     }
 
@@ -82,7 +87,7 @@ struct NowPlayingView: View {
             VStack(spacing: 16) {
                 header(showQueueToggle: sidebarAvailable)
                 coverView(width: CGFloat(artworkWidth), height: CGFloat(artworkHeight))
-                titleBlock
+                titleBlock()
             }
             .frame(width: CGFloat(columnWidth))
 
@@ -160,10 +165,10 @@ struct NowPlayingView: View {
         .shadow(color: .black.opacity(0.6), radius: 24, y: 12)
     }
 
-    private var titleBlock: some View {
+    private func titleBlock(titleSize: CGFloat = 28) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(player.currentTrack.title)
-                .font(AETHERFont.display(28))
+                .font(AETHERFont.display(titleSize))
                 .foregroundStyle(.white)
                 .lineLimit(2)
             Text(player.currentTrack.artistLine)
