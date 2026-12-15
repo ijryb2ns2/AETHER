@@ -39,7 +39,7 @@ final class LayoutTests: XCTestCase {
         let artHeight = NowPlayingLayout.columnsArtworkHeight(width: 1180, height: 820, sideColumn: true)
         XCTAssertGreaterThan(artWidth, 160)
         XCTAssertGreaterThan(artHeight, artWidth)
-        XCTAssertLessThanOrEqual(artHeight, 820 - 220)
+        XCTAssertLessThanOrEqual(artHeight, 820 - NowPlayingLayout.columnsChromeHeight)
     }
     func testWideLayoutUsesPortraitArtworkAndEqualPlayerWidth() {
         let width = 1180.0, height = 820.0
@@ -48,7 +48,7 @@ final class LayoutTests: XCTestCase {
         let artWidth = NowPlayingLayout.columnsArtworkWidth(width: width, sideColumn: true)
         let artHeight = NowPlayingLayout.columnsArtworkHeight(width: width, height: height, sideColumn: true)
         XCTAssertEqual(artWidth, column - 16, accuracy: 0.001)
-        XCTAssertEqual(artHeight, min(artWidth * 1.5, height - 220), accuracy: 0.001)
+        XCTAssertEqual(artHeight, min(artWidth * 1.5, height - NowPlayingLayout.columnsChromeHeight), accuracy: 0.001)
         XCTAssertGreaterThan(artHeight, artWidth)
     }
     func testMediumLandscapeHidesSidebarInsteadOfSqueezingPlayer() {
@@ -58,9 +58,20 @@ final class LayoutTests: XCTestCase {
         let artWidth = NowPlayingLayout.columnsArtworkWidth(width: width, sideColumn: false)
         let artHeight = NowPlayingLayout.columnsArtworkHeight(width: width, height: height, sideColumn: false)
         XCTAssertEqual(artWidth, column - 16, accuracy: 0.001)
-        XCTAssertEqual(artHeight, height - 220, accuracy: 0.001)
+        XCTAssertEqual(artHeight, height - NowPlayingLayout.columnsChromeHeight, accuracy: 0.001)
         XCTAssertGreaterThan(artHeight, artWidth)
     }
+    /// The cover and everything under it have to fit the window, or the album line and any message
+    /// are pushed off the bottom — which is what the listener saw at tall iPad sizes.
+    func testTheCoverAndItsChromeFitTheWindow() {
+        for (width, height) in [(1180.0, 820.0), (1194.0, 834.0), (1366.0, 1024.0), (1568.0, 1076.0)] {
+            let side = NowPlayingLayout.showsSideColumn(width: width, height: height)
+            let art = NowPlayingLayout.columnsArtworkHeight(width: width, height: height, sideColumn: side)
+            XCTAssertLessThanOrEqual(art + NowPlayingLayout.columnsChromeHeight, height,
+                                     "\(Int(width))x\(Int(height)) leaves the last lines nowhere to go")
+        }
+    }
+
     func testQueueSidebarThresholdAndCollapseSpace() {
         XCTAssertTrue(NowPlayingLayout.showsSideColumn(width: 1180, height: 820))
         XCTAssertFalse(NowPlayingLayout.showsSideColumn(width: 1024, height: 768))
