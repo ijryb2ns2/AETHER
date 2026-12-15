@@ -320,8 +320,9 @@ final class FakePlayer: ObservableObject {
                 self.state.positionMs = resumeAtMs
                 self.state.durationMsForProgress = track.durationMs
                 if resumeAtMs > 0 {
-                    player.seek(to: CMTime(value: CMTimeValue(resumeAtMs), timescale: 1000),
-                                toleranceBefore: .zero, toleranceAfter: .zero)
+                    // In an async context `seek` resolves to its async form, which must be awaited.
+                    _ = await player.seek(to: CMTime(value: CMTimeValue(resumeAtMs), timescale: 1000),
+                                          toleranceBefore: .zero, toleranceAfter: .zero)
                 }
                 player.play()
                 self.updateNowPlayingInfo()
