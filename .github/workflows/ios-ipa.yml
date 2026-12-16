@@ -177,19 +177,28 @@ jobs:
           retention-days: 90
           if-no-files-found: error
 
+      # A tag push triggers this workflow by itself, and a dispatch on the same tag can run beside
+      # it, so two runs may reach this step with the same tag. Whichever arrives second finds the
+      # release already made; it replaces the IPA rather than failing the whole run on it.
       - name: Create GitHub Release on ios-v* tag
         if: startsWith(github.ref, 'refs/tags/ios-v') && steps.app-build.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" build/AETHER-iOS.ipa \
-            --title "AETHER iOS $GITHUB_REF_NAME (unsigned, for Sideloadly)" \
-            --notes "Unsigned IPA built by GitHub Actions (no Apple Developer certificate in CI).
+          set -euo pipefail
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            echo "release $GITHUB_REF_NAME exists; replacing its IPA"
+            gh release upload "$GITHUB_REF_NAME" build/AETHER-iOS.ipa --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" build/AETHER-iOS.ipa \
+              --title "AETHER iOS $GITHUB_REF_NAME (unsigned, for Sideloadly)" \
+              --notes "Unsigned IPA built by GitHub Actions (no Apple Developer certificate in CI).
 
           Install: download AETHER-iOS.ipa, drag it into Sideloadly, enter your Apple ID, Start. Sideloadly signs it locally and installs it on your iPad.
           Free Apple ID: 7-day expiry, max 3 sideloaded apps. Enable Developer Mode on the iPad and Trust the profile after install.
 
           GPL-3.0 — corresponding source is this repository (ios/). The app plays YouTube Music through AVPlayer, signs in with a Google account in a WKWebView, and reads timed lyrics from seven providers."
+          fi
 
       - name: Fail if the core tests or the app build failed
         if: always()

@@ -165,8 +165,21 @@ final class YTMusicParserTests: XCTestCase {
         XCTAssertEqual(first.videoId, "NE9NAors5A4")
         XCTAssertEqual(first.durationMs, 283_000)
         XCTAssertEqual(first.plays, "15K plays")
-        XCTAssertTrue(try XCTUnwrap(album.playlistId).hasPrefix("OLAK5uy_"))
+        XCTAssertEqual(try XCTUnwrap(album.playlistId), "OLAK5uy_nLS6DfIQbCpfDd5f6RjImyxFwDSuhsGkM")
         XCTAssertTrue(album.isAlbum)
+    }
+
+    // The album's answer carries no playlistId on the shelf, only one per track: the album's own
+    // list twenty times, and each track's radio once. The list has to be the album, not a radio.
+    func testAnAlbumsListIsTheOneEveryTrackReplaysFrom() throws {
+        let album = try XCTUnwrap(YTMusicParser.collection(try fixture("album"), albumPage: true))
+        let id = try XCTUnwrap(album.playlistId)
+        XCTAssertTrue(id.hasPrefix("OLAK5uy_"), id)
+        // Every track's radio is RDAMVM<videoId>; none of those is the album.
+        XCTAssertFalse(album.tracks.contains { "RDAMVM\($0.videoId)" == id })
+        // Said again: a page parsed twice gives the same list.
+        let again = try XCTUnwrap(YTMusicParser.collection(try fixture("album"), albumPage: true))
+        XCTAssertEqual(again.playlistId, id)
     }
 
     func testAChartIsAPlaylistOfTwenty() throws {

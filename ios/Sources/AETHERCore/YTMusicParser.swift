@@ -568,10 +568,10 @@ public enum YTMusicParser {
         }
         var playlistId: String? = str(at(shelf, "playlistId"))
         if playlistId == nil {
-            playlistId = findAll(json, "watchEndpoint", 40).lazy.compactMap { str(at($0, "playlistId")) }.first
+            playlistId = listEveryEntryPointsInto(json, key: "watchEndpoint")
         }
         if playlistId == nil {
-            playlistId = findAll(json, "watchPlaylistEndpoint", 10).lazy.compactMap { str(at($0, "playlistId")) }.first
+            playlistId = listEveryEntryPointsInto(json, key: "watchPlaylistEndpoint")
         }
         if playlistId == nil, let canonical = str(at(json, "microformat", "microformatDataRenderer", "urlCanonical")),
            let range = canonical.range(of: "list=") {
@@ -588,6 +588,24 @@ public enum YTMusicParser {
             isAlbum: albumPage,
             // Only the listener's own playlists come wrapped in the header that offers to edit them.
             editable: !albumPage && findFirst(json, "musicEditablePlaylistDetailHeaderRenderer") != nil)
+    }
+
+    /// The list nearly every entry on the page plays from.
+    ///
+    /// The Android parser reads the shelf's own `playlistId`; when the answer omits it, every
+    /// track still carries the list in its watch endpoint, and the page's list is the one that
+    /// repeats — an album's `OLAK5uy_…` comes back once per track, while each track also offers
+    /// its own radio (`RDAMVM…`) exactly once. Taking the first one found would be a coin toss:
+    /// Swift's dictionaries have no order, so "first" differs from launch to launch and an album
+    /// sometimes queued its radio instead of itself.
+    private static func listEveryEntryPointsInto(_ json: Any?, key: String) -> String? {
+        var seen: [String: Int] = [:]
+        for endpoint in findAll(json, key) {
+            guard let id = str(at(endpoint, "playlistId")), !id.isEmpty else { continue }
+            seen[id, default: 0] += 1
+        }
+        // Most entries wins; the id that sorts first settles a tie, so the answer is always the same.
+        return seen.max { a, b in a.value != b.value ? a.value < b.value : a.key > b.key }?.key
     }
 
     /// The id of a playlist just made in the account; nil when the answer has none.
