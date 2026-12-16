@@ -89,6 +89,8 @@ public enum PlaylistText {
             let line = raw.trimmingCharacters(in: .whitespaces)
             guard !line.isEmpty else { continue }
             if line.hasPrefix("#EXTINF") {
+                // A file that leaves the location line out still names the song above it.
+                if let previous = pending { entries.append(previous) }
                 pending = extinf(line)
                 continue
             }
