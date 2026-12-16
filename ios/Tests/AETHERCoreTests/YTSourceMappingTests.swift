@@ -40,7 +40,9 @@ final class YTSourceMappingTests: XCTestCase {
         XCTAssertEqual(page.tracks.count, 20)
         XCTAssertEqual(page.tracks.first?.id.key, "BPZkZpGMpXA")
         XCTAssertFalse(page.editable, "a chart is nobody's playlist")
-        XCTAssertEqual(page.tracks.last?.context?.key, "VLPL4fGSI1pDJn6O1LS0XSdF3RyO0Rq_LDe")
+        // A row keeps the list the service says it plays from, which is the chart itself —
+        // not the id we happened to call the page with.
+        XCTAssertEqual(page.tracks.last?.context?.key, collection.playlistId)
     }
 
     func testAnArtistPageKeepsEveryShelfItsTopSongsAndItsOwnLine() throws {
