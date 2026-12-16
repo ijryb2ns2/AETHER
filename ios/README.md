@@ -113,6 +113,8 @@ Brought across in 3.5.0 (or earlier), working in this build:
 | Start radio (Station) | On any song: Start radio, the service's list round it |
 | Listening statistics (Profile) | Settings → Listening: songs played, minutes, today, most heard artists — on this phone, no analytics |
 | Song cards ("metal you can send") | Now Playing → Share a card: the song engraved at story size, as an image |
+| Transfer out (M3U8 / CSV) | Settings → Transfer → Export a playlist, then the system share sheet |
+| Transfer in (M3U / M3U8 / CSV) | Settings → Transfer → Import a playlist file: each song is found in YouTube Music and the result is saved as a playlist |
 | Cast (Google Cast) | Not available; the Cast button says so |
 | Crossfade / Automix, equaliser, sources/addons, transfer, widget | Not ported (see below) |
 
@@ -126,8 +128,8 @@ Not portable as things stand, with the reason:
   only and no third-party binaries.
 - **Widget** — a WidgetKit extension is a second target (its own Info.plist, entitlements and
   shared container); it is a project-shape change rather than a screen, and is not done here.
-- **Transfer / sources-addons** — those need the playlist-transfer file formats and an add-on
-  protocol client; neither is ported yet.
+- **Sources / add-ons** — an add-on protocol client is not ported; AETHER reads YouTube Music,
+  songs kept on the phone and files you import, and nothing else.
 - **Crossfade** — with one `AVPlayer` there is nothing to blend across; it needs a second player
   and a hand-over, which is the same rewrite the equaliser needs.
 

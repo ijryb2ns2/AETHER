@@ -2,6 +2,7 @@
 // GPL-3.0 — AETHER.
 
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @EnvironmentObject private var youtube: YouTubeMusicAccount
@@ -9,6 +10,9 @@ struct SettingsView: View {
     @EnvironmentObject private var router: MusicRouter
     @ObservedObject private var stats = ListeningStats.shared
     @ObservedObject private var device = DeviceLibrary.shared
+    @ObservedObject private var transfer = PlaylistTransfer.shared
+    @State private var shareFile: PlaylistTransfer.ShareFile?
+    @State private var showTransferImporter = false
     @State private var showConnectionSheet = false
     @State private var showCreatePlaylist = false
     @State private var newPlaylistTitle = ""
@@ -48,6 +52,8 @@ struct SettingsView: View {
 
                         listeningCard
 
+                        transferCard
+
                         PlaybackPreferencesView()
 
                         VStack(alignment: .leading, spacing: 8) {
@@ -70,6 +76,20 @@ struct SettingsView: View {
         }
         .background(Ink.black)
         .task { await youtube.restoreSession() }
+        .task { await youtube.refreshPlaylists() }
+        .sheet(item: $shareFile) { file in
+            ShareSheet(url: file.url)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
+        .fileImporter(
+            isPresented: $showTransferImporter,
+            allowedContentTypes: Self.transferTypes,
+            allowsMultipleSelection: false) { result in
+                if case .success(let urls) = result, let url = urls.first {
+                    importPlaylistFile(url)
+                }
+            }
         .sheet(isPresented: $showConnectionSheet) {
             YouTubeMusicSignInView()
                 .environmentObject(youtube)
@@ -159,6 +179,100 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value).font(AETHERFont.display(26)).foregroundStyle(.white)
             Text(label.uppercased()).font(AETHERFont.label(8)).tracking(1.2).foregroundStyle(Ink.dim)
+        }
+    }
+
+    /// Android's transfer panes: collections out as M3U8 or CSV, playlist files back in.
+    @ViewBuilder
+    private var transferCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Transfer")
+                .font(AETHERFont.display(28))
+                .foregroundStyle(.white)
+            Text("Take a playlist out of AETHER as a file another player can read, or bring a playlist file in and let AETHER find its songs in YouTube Music.")
+                .font(AETHERFont.meta(13))
+                .foregroundStyle(Ink.grey)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 10) {
+                Menu {
+                    if youtube.playlists.isEmpty {
+                        Text("Connect YouTube Music to export its playlists.")
+                    }
+                    ForEach(youtube.playlists) { playlist in
+                        Menu(playlist.title) {
+                            Button("M3U8") { export(playlist, format: .m3u8) }
+                            Button("CSV") { export(playlist, format: .csv) }
+                        }
+                    }
+                } label: {
+                    Label("Export a playlist", systemImage: "square.and.arrow.up")
+                        .font(AETHERFont.label(9)).tracking(1.1)
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 14).frame(height: 36)
+                        .background(Ink.coal, in: Capsule())
+                        .overlay(Capsule().stroke(Ink.hairline, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+
+                Button { showTransferImporter = true } label: {
+                    Label("Import a playlist file", systemImage: "square.and.arrow.down")
+                        .font(AETHERFont.label(9)).tracking(1.1)
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 14).frame(height: 36)
+                        .background(Ink.coal, in: Capsule())
+                        .overlay(Capsule().stroke(Ink.hairline, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .disabled(transfer.isBusy)
+            }
+
+            if transfer.isBusy {
+                HStack(spacing: 8) {
+                    ProgressView().tint(.white).scaleEffect(0.7)
+                    Text("Finding the songs…").font(AETHERFont.meta(12)).foregroundStyle(Ink.grey)
+                }
+            } else if let message = transfer.message {
+                Text(message)
+                    .font(AETHERFont.meta(12))
+                    .foregroundStyle(Ink.grey)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Ink.coal.opacity(0.55), in: RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Ink.hairline, lineWidth: 1))
+    }
+
+    /// What the system picker offers: the three text shapes a playlist file comes in.
+    private static var transferTypes: [UTType] {
+        var types: [UTType] = [.commaSeparatedText, .plainText]
+        for suffix in ["m3u", "m3u8"] {
+            if let type = UTType(filenameExtension: suffix) { types.append(type) }
+        }
+        return types
+    }
+
+    private func export(_ playlist: YouTubePlaylist, format: PlaylistText.Format) {
+        Task {
+            switch await youtube.playlistPage(id: playlist.id) {
+            case .loaded(let page):
+                shareFile = transfer.write(tracks: page.tracks.compactMap(\.track),
+                                           name: page.title, format: format)
+            case .failed:
+                break
+            }
+        }
+    }
+
+    private func importPlaylistFile(_ url: URL) {
+        Task {
+            let songs = await transfer.importFile(url, account: youtube,
+                                                  name: url.deletingPathExtension().lastPathComponent)
+            guard let first = songs.first else { return }
+            onOpenNowPlaying()
+            await player.playYouTube(first, queue: songs)
         }
     }
 

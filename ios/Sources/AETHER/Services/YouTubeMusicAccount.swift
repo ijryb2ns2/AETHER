@@ -683,6 +683,49 @@ final class YouTubeMusicAccount: ObservableObject {
             shelves: shelves))
     }
 
+    // MARK: Transfer
+
+    /// Finds the songs a transfer file names, in the order the file gives them. A song the
+    /// service ranks first for its own words is what it gets; anything it cannot find is left
+    /// out rather than replaced with something else.
+    func matchSongs(_ entries: [PlaylistText.Entry]) async -> [YouTubePlaylistVideo] {
+        guard store.load() != nil else { return [] }
+        var found: [YouTubePlaylistVideo] = []
+        var seen = Set<String>()
+        for entry in entries {
+            let query = [entry.title, entry.artist]
+                .filter { !$0.isEmpty }
+                .joined(separator: " ")
+            guard !query.isEmpty else { continue }
+            switch await client.searchSongs(query: query) {
+            case .success(let results):
+                if let first = Self.videos(from: results.items).first, seen.insert(first.id).inserted {
+                    found.append(first)
+                }
+            case .failure(let error):
+                note(error)
+            }
+        }
+        return found
+    }
+
+    /// Writes a playlist the account keeps, from songs brought in from a file.
+    @discardableResult
+    func createPlaylist(title: String, songs: [YouTubePlaylistVideo]) async -> Bool {
+        guard store.load() != nil, !songs.isEmpty else { return false }
+        let result = await client.createPlaylist(title: title, description: nil,
+                                                videoIds: songs.map(\.id))
+        switch result {
+        case .success:
+            await refreshPlaylists()
+            return true
+        case .failure(let error):
+            note(error)
+            errorMessage = error.userMessage
+            return false
+        }
+    }
+
     /// A song's own radio, as "Start radio" does: the list the service builds round it.
     /// The song itself comes first, so the radio begins with what the listener pointed at.
     func radio(for video: YouTubePlaylistVideo) async -> [YouTubePlaylistVideo] {
