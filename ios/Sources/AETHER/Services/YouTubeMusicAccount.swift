@@ -304,6 +304,7 @@ final class YouTubeMusicAccount: ObservableObject {
         case albums = "Albums"
         case artists = "Artists"
         case liked = "Liked songs"
+        case history = "History"
 
         var id: String { rawValue }
     }
@@ -311,6 +312,7 @@ final class YouTubeMusicAccount: ObservableObject {
     @Published private(set) var libraryAlbums: [YouTubeMusicHomeItem] = []
     @Published private(set) var libraryArtists: [YouTubeMusicHomeItem] = []
     @Published private(set) var likedSongs: [YouTubePlaylistVideo] = []
+    @Published private(set) var history: [YouTubePlaylistVideo] = []
     @Published private(set) var loadingShelf: LibraryShelf?
     @Published private(set) var shelfError: String?
 
@@ -325,6 +327,7 @@ final class YouTubeMusicAccount: ObservableObject {
         case .albums: if !libraryAlbums.isEmpty { return }
         case .artists: if !libraryArtists.isEmpty { return }
         case .liked: if !likedSongs.isEmpty { return }
+        case .history: if !history.isEmpty { return }
         }
         loadingShelf = shelf
         shelfError = nil
@@ -357,6 +360,17 @@ final class YouTubeMusicAccount: ObservableObject {
             switch await client.likedSongs() {
             case .success(let page):
                 likedSongs = page.tracks.map(YouTubePlaylistVideo.init(track:))
+            case .failure(let error):
+                note(error)
+                shelfError = error.userMessage
+            }
+        case .history:
+            switch await client.historyFeed() {
+            case .success(let entries):
+                var seen = Set<String>()
+                history = entries
+                    .filter { seen.insert($0.track.id.value).inserted }
+                    .map { YouTubePlaylistVideo(track: $0.track) }
             case .failure(let error):
                 note(error)
                 shelfError = error.userMessage
@@ -667,6 +681,24 @@ final class YouTubeMusicAccount: ObservableObject {
             artworkURL: YouTubePlaylistVideo.url(page.artist.artwork),
             topTracks: page.topTracks.map(YouTubePlaylistVideo.init(track:)),
             shelves: shelves))
+    }
+
+    /// A song's own radio, as "Start radio" does: the list the service builds round it.
+    /// The song itself comes first, so the radio begins with what the listener pointed at.
+    func radio(for video: YouTubePlaylistVideo) async -> [YouTubePlaylistVideo] {
+        let target = YTWatchTarget(videoId: video.id, playlistId: "RDAMVM\(video.id)", params: "wAEB")
+        switch await client.upNext(target: target) {
+        case .success(let page):
+            var queue = [video]
+            queue.append(contentsOf: page.tracks
+                .map(YouTubePlaylistVideo.init(track:))
+                .filter { $0.id != video.id })
+            return queue
+        case .failure(let error):
+            note(error)
+            errorMessage = error.userMessage
+            return []
+        }
     }
 
     /// The rest of an album's or a playlist's songs, from the token its page carried.

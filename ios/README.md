@@ -107,8 +107,14 @@ Brought across in 3.5.0 (or earlier), working in this build:
 | Data saver | Asks the service for the smaller stream (`efficient`) |
 | Sleep timer, haptics, reduce motion | Haptics on the transport; Reduce motion stops page transitions travelling |
 | Output route | The system route button in Now Playing (AirPlay, Bluetooth, wired) |
+| Downloads / offline (KeptFiles, Downloads) | Keep offline from any song menu; the file plays with no network (`Player/DeviceLibrary.swift`) |
+| Local files (OnThisPhone, MusicFolders) | Library → On phone: Import files copies them in and reads their tags; Downloads holds what was kept |
+| History | Library → History, from the account's own history |
+| Start radio (Station) | On any song: Start radio, the service's list round it |
+| Listening statistics (Profile) | Settings → Listening: songs played, minutes, today, most heard artists — on this phone, no analytics |
+| Song cards ("metal you can send") | Now Playing → Share a card: the song engraved at story size, as an image |
 | Cast (Google Cast) | Not available; the Cast button says so |
-| Downloads / offline, local files, sources/addons, transfer, widget, metal cards, listening stats | Not ported |
+| Crossfade / Automix, equaliser, sources/addons, transfer, widget | Not ported (see below) |
 
 Not portable as things stand, with the reason:
 
@@ -118,8 +124,12 @@ Not portable as things stand, with the reason:
 - **Automix** — needs the on-device tempo/beat/phrase analysis the Android player runs.
 - **Cast** — needs the Google Cast SDK and its receiver registration; the app builds with SwiftPM
   only and no third-party binaries.
-- **Downloads / offline** — needs a storage design (and a decision about the service's terms), plus
-  local-file playback; nothing is hidden behind a button that pretends otherwise.
+- **Widget** — a WidgetKit extension is a second target (its own Info.plist, entitlements and
+  shared container); it is a project-shape change rather than a screen, and is not done here.
+- **Transfer / sources-addons** — those need the playlist-transfer file formats and an add-on
+  protocol client; neither is ported yet.
+- **Crossfade** — with one `AVPlayer` there is nothing to blend across; it needs a second player
+  and a hand-over, which is the same rewrite the equaliser needs.
 
 ## iPhone acceptance checklist
 

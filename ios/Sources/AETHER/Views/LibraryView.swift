@@ -7,16 +7,19 @@
 
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 struct LibraryView: View {
     @EnvironmentObject var player: FakePlayer
     @EnvironmentObject private var favorites: FavoriteTracks
     @EnvironmentObject private var youtube: YouTubeMusicAccount
     @EnvironmentObject private var router: MusicRouter
+    @ObservedObject private var device = DeviceLibrary.shared
 
     @State private var query = ""
     @State private var favoritesOnly = false
     @State private var shelf: Shelf = .songs
+    @State private var showImporter = false
     var onOpenNowPlaying: () -> Void = {}
     var sidebarExpanded = true
     var onToggleSidebar: () -> Void = {}
@@ -26,20 +29,24 @@ struct LibraryView: View {
     /// The shelves this page shows: this phone's songs, then the account's own.
     enum Shelf: String, CaseIterable, Identifiable {
         case songs = "Songs"
+        case downloads = "Downloads"
+        case onPhone = "On phone"
         case liked = "Liked"
         case albums = "Albums"
         case artists = "Artists"
         case playlists = "Playlists"
+        case history = "History"
 
         var id: String { rawValue }
 
         var numbered: YouTubeMusicAccount.LibraryShelf? {
             switch self {
-            case .songs: return nil
+            case .songs, .downloads, .onPhone: return nil
             case .liked: return .liked
             case .albums: return .albums
             case .artists: return .artists
             case .playlists: return .playlists
+            case .history: return .history
             }
         }
     }
@@ -106,12 +113,23 @@ struct LibraryView: View {
             guard let numbered = shelf.numbered else { return }
             await youtube.loadLibrary(numbered)
         }
+        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.audio], allowsMultipleSelection: true) { result in
+            switch result {
+            case .success(let urls):
+                Task { await device.importFiles(urls) }
+            case .failure(let error):
+                print("import failed: \(error.localizedDescription)")
+            }
+        }
     }
 
     private var subtitle: String {
         if isSearching { return "YouTube Music search" }
         switch shelf {
         case .songs: return "\(visibleTracks.count) songs · \(favoritesOnly ? "favorites" : "this phone")"
+        case .downloads: return "\(device.kept.count) kept for offline"
+        case .onPhone: return "\(device.imported.count) files you brought"
+        case .history: return "\(youtube.history.count) songs played"
         case .liked: return "\(youtube.likedSongs.count) liked songs"
         case .albums: return "\(youtube.libraryAlbums.count) albums"
         case .artists: return "\(youtube.libraryArtists.count) artists"
@@ -195,8 +213,12 @@ struct LibraryView: View {
         switch shelf {
         case .songs:
             songs(contentWidth: contentWidth)
+        case .downloads, .onPhone:
+            deviceSongs
         case .liked:
-            likedSongs
+            videoShelf(youtube.likedSongs, playAll: true)
+        case .history:
+            videoShelf(youtube.history, playAll: true)
         case .albums, .artists:
             shelfGrid(compact: compact, contentWidth: contentWidth)
         case .playlists:
@@ -224,31 +246,42 @@ struct LibraryView: View {
     }
 
     @ViewBuilder
-    private var likedSongs: some View {
+    private func videoShelf(_ videos: [YouTubePlaylistVideo], playAll: Bool) -> some View {
+        let shelfName: YouTubeMusicAccount.LibraryShelf? = shelf.numbered
         if !youtube.isConnected {
-            signInPrompt("Sign in to see the songs you liked in YouTube Music.")
-        } else if youtube.likedSongs.isEmpty {
-            placeholder(youtube.loadingShelf == .liked ? "Loading liked songs…" : "No liked songs yet.")
+            signInPrompt("Sign in to see what YouTube Music holds for you.")
+        } else if videos.isEmpty {
+            placeholder(youtube.loadingShelf == shelfName ? "Loading…" : "Nothing here yet.")
         } else {
             LazyVStack(spacing: 2) {
-                HStack(spacing: 10) {
-                    Button {
-                        guard let first = youtube.likedSongs.first else { return }
-                        onOpenNowPlaying()
-                        let queue = youtube.likedSongs
-                        Task { await player.playYouTube(first, queue: queue) }
-                    } label: {
-                        Label("Play all", systemImage: "play.fill")
-                            .font(AETHERFont.label(10)).tracking(1.2)
-                            .foregroundStyle(Ink.black)
-                            .padding(.horizontal, 16).frame(height: 36)
-                            .background(.white, in: Capsule())
+                if playAll {
+                    HStack(spacing: 10) {
+                        Button {
+                            guard let first = videos.first else { return }
+                            onOpenNowPlaying()
+                            Task { await player.playYouTube(first, queue: videos) }
+                        } label: {
+                            Label("Play all", systemImage: "play.fill")
+                                .font(AETHERFont.label(10)).tracking(1.2)
+                                .foregroundStyle(Ink.black)
+                                .padding(.horizontal, 16).frame(height: 36)
+                                .background(.white, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        Button { startRadio(videos[0]) } label: {
+                            Label("Radio", systemImage: "dot.radiowaves.left.and.right")
+                                .font(AETHERFont.label(10)).tracking(1.2)
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 16).frame(height: 36)
+                                .background(Ink.coal, in: Capsule())
+                                .overlay(Capsule().stroke(Ink.hairline, lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+                        Spacer()
                     }
-                    .buttonStyle(.plain)
-                    Spacer()
+                    .padding(.bottom, 8)
                 }
-                .padding(.bottom, 8)
-                ForEach(Array(youtube.likedSongs.enumerated()), id: \.element.id) { index, video in
+                ForEach(Array(videos.enumerated()), id: \.element.id) { index, video in
                     PageTrackRow(
                         index: index + 1,
                         video: video,
@@ -256,8 +289,7 @@ struct LibraryView: View {
                         isFavorite: favorites.contains(video.playableTrack),
                         onPlay: {
                             onOpenNowPlaying()
-                            let queue = youtube.likedSongs
-                            Task { await player.playYouTube(video, queue: queue) }
+                            Task { await player.playYouTube(video, queue: videos) }
                         },
                         onFavorite: { favorites.toggle(video.playableTrack) })
                     .contextMenu {
@@ -267,10 +299,89 @@ struct LibraryView: View {
                         Button { player.addToQueue(video.playableTrack) } label: {
                             Label("Add to queue", systemImage: "text.append")
                         }
+                        Button { startRadio(video) } label: {
+                            Label("Start radio", systemImage: "dot.radiowaves.left.and.right")
+                        }
+                        Button { Task { await device.keep(video.playableTrack) } } label: {
+                            Label(device.fileURL(for: video.playableTrack.id.value) == nil
+                                  ? "Keep offline" : "Kept on this phone", systemImage: "arrow.down.circle")
+                        }
                     }
                 }
             }
         }
+    }
+
+    // MARK: What is on the phone (Android's Downloads and OnThisPhone)
+
+    @ViewBuilder
+    private var deviceSongs: some View {
+        let songs = shelf == .downloads ? device.kept : device.imported
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                if let message = device.message {
+                    Text(message).font(AETHERFont.meta(11)).foregroundStyle(Ink.grey).lineLimit(2)
+                }
+                Spacer(minLength: 6)
+                if shelf == .onPhone {
+                    Button { showImporter = true } label: {
+                        Label("Import files", systemImage: "square.and.arrow.down")
+                            .font(AETHERFont.label(10)).tracking(1.2)
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 14).frame(height: 36)
+                            .background(Ink.coal, in: Capsule())
+                            .overlay(Capsule().stroke(Ink.hairline, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            if songs.isEmpty {
+                placeholder(shelf == .downloads
+                            ? "Nothing kept yet. A song's menu has Keep offline."
+                            : "No files brought in yet. Import files picks them from the phone.")
+            } else {
+                LazyVStack(spacing: 2) {
+                    ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
+                        let video = YouTubePlaylistVideo(track: device.track(for: song))
+                        PageTrackRow(
+                            index: index + 1,
+                            video: video,
+                            isCurrent: player.currentTrack.id == video.playableTrack.id,
+                            isFavorite: favorites.contains(video.playableTrack),
+                            onPlay: { playDevice(song) },
+                            onFavorite: { favorites.toggle(video.playableTrack) })
+                        .contextMenu {
+                            Button { player.playNext(video.playableTrack) } label: {
+                                Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward")
+                            }
+                            Button { player.addToQueue(video.playableTrack) } label: {
+                                Label("Add to queue", systemImage: "text.append")
+                            }
+                            Button(role: .destructive) { device.remove(song) } label: {
+                                Label(song.isImport ? "Remove from the phone" : "Take off the phone",
+                                      systemImage: "trash")
+                            }
+                        }
+                    }
+                }
+                if shelf == .onPhone {
+                    Button { showImporter = true } label: {
+                        Label("Import more files", systemImage: "plus")
+                            .font(AETHERFont.meta(12)).foregroundStyle(.white)
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 6)
+                }
+            }
+        }
+    }
+
+    private func playDevice(_ song: DeviceLibrary.Song) {
+        let songs = shelf == .downloads ? device.kept : device.imported
+        let queue = songs.map { device.track(for: $0) }
+        guard let index = queue.firstIndex(where: { $0.id.value == song.id }) else { return }
+        onOpenNowPlaying()
+        player.play(queue: queue, startAt: index, openStreams: true)
     }
 
     @ViewBuilder
@@ -449,6 +560,13 @@ struct LibraryView: View {
                         } label: {
                             Label("Like in YouTube Music", systemImage: "hand.thumbsup")
                         }
+                        Button { startRadio(result) } label: {
+                            Label("Start radio", systemImage: "dot.radiowaves.left.and.right")
+                        }
+                        Button { Task { await device.keep(result.playableTrack) } } label: {
+                            Label(device.fileURL(for: result.playableTrack.id.value) == nil
+                                  ? "Keep offline" : "Kept on this phone", systemImage: "arrow.down.circle")
+                        }
                         if !youtube.playlists.isEmpty {
                             Menu("Add to playlist") {
                                 ForEach(youtube.playlists) { playlist in
@@ -560,6 +678,16 @@ struct LibraryView: View {
     private func gridColumns(contentWidth: Double) -> [GridItem] {
         let n = GridLayout.libraryColumns(width: contentWidth)
         return Array(repeating: GridItem(.flexible(), spacing: 8), count: max(1, n))
+    }
+
+    /// A song's own radio, from the song the listener pointed at.
+    private func startRadio(_ video: YouTubePlaylistVideo) {
+        Task {
+            let queue = await youtube.radio(for: video)
+            guard let first = queue.first else { return }
+            onOpenNowPlaying()
+            await player.playYouTube(first, queue: queue)
+        }
     }
 
     private func timeString(_ ms: Int64?) -> String {

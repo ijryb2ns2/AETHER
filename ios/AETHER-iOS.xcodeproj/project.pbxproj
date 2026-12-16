@@ -14,8 +14,10 @@
 		1D1B85BF925BCD63764344B1 /* Glass.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1804A825BCA9B7F83C034E17 /* Glass.swift */; };
 		898C2EFFE761E0140C5024BD /* HalftoneView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78889F5E0248DE762A2AAA3D /* HalftoneView.swift */; };
 		6B71CE43C8E60A8CF5538672 /* Ink.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDBB471CA00A6476278A7F0F /* Ink.swift */; };
+		5EFFCFDA59CD3401BA059ABE /* DeviceLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12CB5188F9B8C436EF8F4D3A /* DeviceLibrary.swift */; };
 		A156CE44A6794E1738B5BECF /* FakePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F116B59D85E85187B94143D /* FakePlayer.swift */; };
 		96174A2908E883F45ED02550 /* FavoriteTracks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AE11ED438F572772B6B69E8 /* FavoriteTracks.swift */; };
+		1164C3948C87CBC31235A1B5 /* ListeningStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DB004EC7DB93A7C7323D9FC /* ListeningStats.swift */; };
 		F840C3DA5F56A3750862B9C1 /* LyricsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4481E4E3F4B932857738AFD4 /* LyricsService.swift */; };
 		D956ABF2F5A30499E396AC28 /* MusicPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DCF0E8B863A6F8662175022 /* MusicPages.swift */; };
 		F7EBA918428FF43ED5B61ADE /* MusicRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E799062F4C418CE11C116D3 /* MusicRouter.swift */; };
@@ -36,6 +38,7 @@
 		A89FC224CF9B92D8A5DB0C8D /* NowPlayingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D5EAD251BE110C12059B865 /* NowPlayingView.swift */; };
 		49A27FEED97B31BFA53732E8 /* PlaybackPreferencesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88ADE5FAF0F53741BEFA1E10 /* PlaybackPreferencesView.swift */; };
 		9D8ACE6980C67D9395AC939F /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 614E1BD99292233225650C45 /* SettingsView.swift */; };
+		06EADE827C5FB6A2EC3B68F4 /* SongCardSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A477234587C58379E91D2B3 /* SongCardSheet.swift */; };
 		F1A1F82005C00BFC1B0E052A /* YouTubeMusicSignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9D4895629D3A7A666A7B819 /* YouTubeMusicSignInView.swift */; };
 		46EBB1C1D4F9BA9FDA82B54E /* EqMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78540E6F95BC2B7324FEFDBA /* EqMath.swift */; };
 		06A3504054798E206E98AA16 /* EqText.swift in Sources */ = {isa = PBXBuildFile; fileRef = B45BD761508980A9F1DAA8A4 /* EqText.swift */; };
@@ -82,8 +85,10 @@
 		1804A825BCA9B7F83C034E17 /* Glass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Glass.swift; sourceTree = "<group>"; };
 		78889F5E0248DE762A2AAA3D /* HalftoneView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HalftoneView.swift; sourceTree = "<group>"; };
 		CDBB471CA00A6476278A7F0F /* Ink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Ink.swift; sourceTree = "<group>"; };
+		12CB5188F9B8C436EF8F4D3A /* DeviceLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceLibrary.swift; sourceTree = "<group>"; };
 		7F116B59D85E85187B94143D /* FakePlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FakePlayer.swift; sourceTree = "<group>"; };
 		7AE11ED438F572772B6B69E8 /* FavoriteTracks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoriteTracks.swift; sourceTree = "<group>"; };
+		0DB004EC7DB93A7C7323D9FC /* ListeningStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListeningStats.swift; sourceTree = "<group>"; };
 		4481E4E3F4B932857738AFD4 /* LyricsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsService.swift; sourceTree = "<group>"; };
 		9DCF0E8B863A6F8662175022 /* MusicPages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicPages.swift; sourceTree = "<group>"; };
 		1E799062F4C418CE11C116D3 /* MusicRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicRouter.swift; sourceTree = "<group>"; };
@@ -104,6 +109,7 @@
 		9D5EAD251BE110C12059B865 /* NowPlayingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingView.swift; sourceTree = "<group>"; };
 		88ADE5FAF0F53741BEFA1E10 /* PlaybackPreferencesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackPreferencesView.swift; sourceTree = "<group>"; };
 		614E1BD99292233225650C45 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		1A477234587C58379E91D2B3 /* SongCardSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SongCardSheet.swift; sourceTree = "<group>"; };
 		A9D4895629D3A7A666A7B819 /* YouTubeMusicSignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubeMusicSignInView.swift; sourceTree = "<group>"; };
 		78540E6F95BC2B7324FEFDBA /* EqMath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EqMath.swift; sourceTree = "<group>"; };
 		B45BD761508980A9F1DAA8A4 /* EqText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EqText.swift; sourceTree = "<group>"; };
@@ -242,6 +248,7 @@
 				9D5EAD251BE110C12059B865 /* NowPlayingView.swift */,
 				88ADE5FAF0F53741BEFA1E10 /* PlaybackPreferencesView.swift */,
 				614E1BD99292233225650C45 /* SettingsView.swift */,
+				1A477234587C58379E91D2B3 /* SongCardSheet.swift */,
 				A9D4895629D3A7A666A7B819 /* YouTubeMusicSignInView.swift */,
 			);
 			path = Views;
@@ -250,8 +257,10 @@
 		B16333092042C31021D68F1F /* Player */ = {
 			isa = PBXGroup;
 			children = (
+				12CB5188F9B8C436EF8F4D3A /* DeviceLibrary.swift */,
 				7F116B59D85E85187B94143D /* FakePlayer.swift */,
 				7AE11ED438F572772B6B69E8 /* FavoriteTracks.swift */,
+				0DB004EC7DB93A7C7323D9FC /* ListeningStats.swift */,
 			);
 			path = Player;
 			sourceTree = "<group>";
@@ -392,8 +401,10 @@
 				1D1B85BF925BCD63764344B1 /* Glass.swift in Sources */,
 				898C2EFFE761E0140C5024BD /* HalftoneView.swift in Sources */,
 				6B71CE43C8E60A8CF5538672 /* Ink.swift in Sources */,
+				5EFFCFDA59CD3401BA059ABE /* DeviceLibrary.swift in Sources */,
 				A156CE44A6794E1738B5BECF /* FakePlayer.swift in Sources */,
 				96174A2908E883F45ED02550 /* FavoriteTracks.swift in Sources */,
+				1164C3948C87CBC31235A1B5 /* ListeningStats.swift in Sources */,
 				F840C3DA5F56A3750862B9C1 /* LyricsService.swift in Sources */,
 				D956ABF2F5A30499E396AC28 /* MusicPages.swift in Sources */,
 				F7EBA918428FF43ED5B61ADE /* MusicRouter.swift in Sources */,
@@ -414,6 +425,7 @@
 				A89FC224CF9B92D8A5DB0C8D /* NowPlayingView.swift in Sources */,
 				49A27FEED97B31BFA53732E8 /* PlaybackPreferencesView.swift in Sources */,
 				9D8ACE6980C67D9395AC939F /* SettingsView.swift in Sources */,
+				06EADE827C5FB6A2EC3B68F4 /* SongCardSheet.swift in Sources */,
 				F1A1F82005C00BFC1B0E052A /* YouTubeMusicSignInView.swift in Sources */,
 				46EBB1C1D4F9BA9FDA82B54E /* EqMath.swift in Sources */,
 				06A3504054798E206E98AA16 /* EqText.swift in Sources */,
@@ -589,7 +601,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 3.5.0;
+				MARKETING_VERSION = 3.6.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "app.aether.ios";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -616,7 +628,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 3.5.0;
+				MARKETING_VERSION = 3.6.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "app.aether.ios";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

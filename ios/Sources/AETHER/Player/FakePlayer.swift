@@ -178,8 +178,14 @@ final class FakePlayer: ObservableObject {
         }
     }
 
-    /// True when the current track is playing real audio (a resolved YouTube Music stream).
+    /// True when the current track is playing real audio (a resolved stream, or a file on the phone).
     var isStreaming: Bool { activeStreamID != nil }
+
+    /// Whether AETHER has sound for this track: a YouTube Music recording it can resolve, a song
+    /// already kept on the phone, or a file the listener imported.
+    private func hasSound(_ track: Track) -> Bool {
+        track.id.source == YTSource.source || DeviceLibrary.shared.fileURL(for: track.id.value) != nil
+    }
 
     // MARK: Video
 
@@ -259,7 +265,7 @@ final class FakePlayer: ObservableObject {
     func play(track: Track, in list: [Track]) {
         let start = list.firstIndex(where: { $0.id == track.id }) ?? 0
         play(queue: list.isEmpty ? [track] : list, startAt: start,
-             openStreams: track.id.source == YTSource.source)
+             openStreams: hasSound(track))
     }
 
     func play(queue newQueue: [Track], startAt index: Int, openStreams: Bool = true) {
@@ -270,12 +276,13 @@ final class FakePlayer: ObservableObject {
         queue = newQueue
         state.trackIndex = min(max(index, 0), newQueue.count - 1)
         currentTrack = newQueue[state.trackIndex]
+        ListeningStats.shared.count(currentTrack)
         state.positionMs = 0
         state.durationMsForProgress = currentTrack.durationMs
         playbackError = nil
         retriedStreamIDs.removeAll()
         consecutiveFailures = 0
-        if openStreams && currentTrack.id.source == YTSource.source {
+        if openStreams && hasSound(currentTrack) {
             state.status = .loading
             startStream(for: currentTrack, video: showsVideo)
         } else {
@@ -335,7 +342,7 @@ final class FakePlayer: ObservableObject {
         if state.shuffle && queue.count > 1 {
             let candidates = queue.indices.filter { $0 != state.trackIndex }
             if let pick = candidates.randomElement() {
-                play(queue: queue, startAt: pick, openStreams: queue[pick].id.source == YTSource.source)
+                play(queue: queue, startAt: pick, openStreams: hasSound(queue[pick]))
                 return
             }
         }
@@ -359,7 +366,7 @@ final class FakePlayer: ObservableObject {
         } else {
             nextIndex = (state.trackIndex + delta + count) % count
         }
-        play(queue: queue, startAt: nextIndex, openStreams: queue[nextIndex].id.source == YTSource.source)
+        play(queue: queue, startAt: nextIndex, openStreams: hasSound(queue[nextIndex]))
     }
 
     func seek(fraction: Double) {
@@ -405,7 +412,14 @@ final class FakePlayer: ObservableObject {
         streamTask = Task { [weak self] in
             guard let self else { return }
             do {
-                let stream = try await self.streamResolver.resolve(videoID: videoId, efficient: Self.dataSaver)
+                let stream: YouTubeAudioStream
+                if let file = DeviceLibrary.shared.fileURL(for: track.id.value) {
+                    // Kept or imported: the file is the source, so it plays with no network at all.
+                    stream = YouTubeAudioStream(url: file, mimeType: "audio/mp4", bitrate: 0,
+                                                userAgent: "", headers: [:], expiresAtMs: nil)
+                } else {
+                    stream = try await self.streamResolver.resolve(videoID: videoId, efficient: Self.dataSaver)
+                }
                 guard !Task.isCancelled, self.taskToken == token, self.activeStreamID == videoId else { return }
                 self.configureAudioSession()
                 let audioAsset = AVURLAsset(url: stream.url,
@@ -537,6 +551,7 @@ final class FakePlayer: ObservableObject {
                 guard let self, self.taskToken == token, self.activeStreamID == videoId else { return }
                 let ms = CMTimeGetSeconds(time) * 1000
                 if ms.isFinite { self.state.positionMs = Int64(max(0, ms)) }
+                if self.state.status == .playing { ListeningStats.shared.add(0.25, to: self.currentTrack) }
                 let duration = CMTimeGetSeconds(item.duration)
                 if duration.isFinite && duration > 0 { self.state.durationMsForProgress = Int64(duration * 1000) }
                 self.objectWillChange.send()
@@ -619,7 +634,7 @@ final class FakePlayer: ObservableObject {
     private func loadNowPlayingArtworkIfNeeded() {
         guard artworkLoadedFor != currentTrack.id.value,
               let raw = currentTrack.artwork.url(px: 400),
-              let url = URL(string: raw), url.scheme == "https" else { return }
+              let url = URL(string: raw), url.scheme == "https" || url.scheme == "file" else { return }
         artworkLoadedFor = currentTrack.id.value
         artworkTask?.cancel()
         artworkTask = Task { [weak self] in
@@ -656,6 +671,7 @@ final class FakePlayer: ObservableObject {
         timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
+                if self.state.status == .playing { ListeningStats.shared.add(0.25, to: self.currentTrack) }
                 let ended = self.state.tick(dtMs: 250, durationMs: self.currentTrack.durationMs)
                 if ended, self.sleepTimer.atEndOfTrack {
                     self.sleepTimerFired()

@@ -60,7 +60,7 @@ struct MiniPlayerView: View {
     private var cover: some View {
         let artwork = player.currentTrack.artwork.url(px: 200) ?? "statue-hera"
         return Group {
-            if let url = URL(string: artwork), url.scheme == "https" {
+            if let url = URL(string: artwork), url.scheme == "https" || url.scheme == "file" {
                 AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { Ink.coal }
             } else if let image = UIImage(named: artwork) {
                 Image(uiImage: image).resizable().scaledToFill()

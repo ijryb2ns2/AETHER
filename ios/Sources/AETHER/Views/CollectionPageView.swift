@@ -15,6 +15,7 @@ struct CollectionPageView: View {
     @EnvironmentObject private var player: FakePlayer
     @EnvironmentObject private var favorites: FavoriteTracks
     @EnvironmentObject private var youtube: YouTubeMusicAccount
+    @ObservedObject private var device = DeviceLibrary.shared
 
     @State private var collection: YouTubeCollectionPage?
     @State private var errorMessage: String?
@@ -203,6 +204,13 @@ struct CollectionPageView: View {
                             } label: {
                                 Label("Like in YouTube Music", systemImage: "hand.thumbsup")
                             }
+                            Button { startRadio(video) } label: {
+                                Label("Start radio", systemImage: "dot.radiowaves.left.and.right")
+                            }
+                            Button { Task { await device.keep(video.playableTrack) } } label: {
+                                Label(device.fileURL(for: video.playableTrack.id.value) == nil
+                                      ? "Keep offline" : "Kept on this phone", systemImage: "arrow.down.circle")
+                            }
                             if !youtube.playlists.isEmpty {
                                 Menu {
                                     ForEach(youtube.playlists) { playlist in
@@ -281,6 +289,16 @@ struct CollectionPageView: View {
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Ink.coal.opacity(0.55), in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    /// A song's own radio: the service's list round it, starting with the song itself.
+    private func startRadio(_ video: YouTubePlaylistVideo) {
+        Task {
+            let queue = await youtube.radio(for: video)
+            guard let first = queue.first else { return }
+            onOpenNowPlaying()
+            await player.playYouTube(first, queue: queue)
+        }
     }
 
     // MARK: Playing

@@ -7,6 +7,8 @@ struct SettingsView: View {
     @EnvironmentObject private var youtube: YouTubeMusicAccount
     @EnvironmentObject private var player: FakePlayer
     @EnvironmentObject private var router: MusicRouter
+    @ObservedObject private var stats = ListeningStats.shared
+    @ObservedObject private var device = DeviceLibrary.shared
     @State private var showConnectionSheet = false
     @State private var showCreatePlaylist = false
     @State private var newPlaylistTitle = ""
@@ -43,6 +45,8 @@ struct SettingsView: View {
                                 .foregroundStyle(.white)
                             accountCard
                         }
+
+                        listeningCard
 
                         PlaybackPreferencesView()
 
@@ -101,6 +105,61 @@ struct SettingsView: View {
             }
             Button("Cancel", role: .cancel) { playlistToDelete = nil }
         } message: { Text("This removes the playlist from your YouTube Music account.") }
+    }
+
+    /// Android's listening statistics, kept on this phone: what was played and who by.
+    @ViewBuilder
+    private var listeningCard: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Listening")
+                    .font(AETHERFont.display(28))
+                    .foregroundStyle(.white)
+                Spacer()
+                Button("Reset") { stats.reset() }
+                    .font(AETHERFont.label(9)).tracking(1.2)
+                    .foregroundStyle(Ink.grey)
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Reset listening statistics")
+            }
+
+            HStack(spacing: 26) {
+                statBlock("\(stats.songsPlayed)", "songs played")
+                statBlock("\(stats.minutesListened)", "minutes")
+                statBlock("\(Int(stats.secondsToday / 60))", "minutes today")
+                statBlock("\(device.kept.count + device.imported.count)", "on this phone")
+            }
+
+            if !stats.topArtists().isEmpty {
+                Rectangle().fill(Ink.hairline).frame(height: 1)
+                VStack(alignment: .leading, spacing: 8) {
+                    Strapline(text: "Most heard")
+                    ForEach(stats.topArtists()) { entry in
+                        HStack(spacing: 10) {
+                            Text(entry.name)
+                                .font(AETHERFont.body(14))
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                            Spacer(minLength: 8)
+                            Text("\(Int(entry.tally.seconds / 60)) min")
+                                .font(AETHERFont.micro(9))
+                                .foregroundStyle(Ink.grey)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Ink.coal.opacity(0.55), in: RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Ink.hairline, lineWidth: 1))
+    }
+
+    private func statBlock(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value).font(AETHERFont.display(26)).foregroundStyle(.white)
+            Text(label.uppercased()).font(AETHERFont.label(8)).tracking(1.2).foregroundStyle(Ink.dim)
+        }
     }
 
     @ViewBuilder

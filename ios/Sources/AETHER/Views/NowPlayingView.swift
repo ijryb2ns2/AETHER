@@ -20,9 +20,12 @@ import UIKit
 struct NowPlayingView: View {
     @EnvironmentObject var player: FakePlayer
     @EnvironmentObject private var favorites: FavoriteTracks
+    @EnvironmentObject private var youtube: YouTubeMusicAccount
+    @ObservedObject private var device = DeviceLibrary.shared
     @State private var queueCollapsed = false
     @State private var showLyrics = false
     @State private var showCastInfo = false
+    @State private var showCard = false
     @State private var showVideoInfo = false
     var onClose: () -> Void = {}
 
@@ -51,6 +54,12 @@ struct NowPlayingView: View {
                 .presentationDragIndicator(.visible)
                 .presentationBackground(Ink.black)
         }
+        .sheet(isPresented: $showCard) {
+            SongCardSheet(track: player.currentTrack)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Ink.black)
+        }
         .alert("Casting isn’t available yet", isPresented: $showCastInfo) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -60,6 +69,16 @@ struct NowPlayingView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(player.playbackError ?? "The service didn’t offer pictures for this recording. The sound plays on.")
+        }
+    }
+
+    /// This song's own radio, from the song playing now.
+    private func startRadio() {
+        let video = YouTubePlaylistVideo(track: player.currentTrack)
+        Task {
+            let queue = await youtube.radio(for: video)
+            guard let first = queue.first else { return }
+            await player.playYouTube(first, queue: queue)
         }
     }
 
@@ -214,6 +233,16 @@ struct NowPlayingView: View {
                             Label(favorites.contains(player.currentTrack) ? "Remove from Keep" : "Keep this song",
                                   systemImage: favorites.contains(player.currentTrack) ? "heart.slash" : "heart")
                         }
+                        Button { showCard = true } label: {
+                            Label("Share a card", systemImage: "square.and.arrow.up")
+                        }
+                        Button { startRadio() } label: {
+                            Label("Start radio", systemImage: "dot.radiowaves.left.and.right")
+                        }
+                        Button { Task { await device.keep(player.currentTrack) } } label: {
+                            Label(device.fileURL(for: player.currentTrack.id.value) == nil
+                                  ? "Keep offline" : "Kept on this phone", systemImage: "arrow.down.circle")
+                        }
                     }
                 } label: {
                     Image(systemName: player.sleepTimer.isOn ? "moon.zzz.fill" : "ellipsis")
@@ -226,12 +255,17 @@ struct NowPlayingView: View {
         }
     }
 
+    /// A cover that can be fetched: the service's own URL, or a file the listener imported.
+    static func isArtwork(_ url: URL) -> Bool {
+        url.scheme == "https" || url.scheme == "file"
+    }
+
     private func coverView(width: CGFloat, height: CGFloat? = nil) -> some View {
         let artwork = player.currentTrack.artwork.url(px: 800) ?? "statue-hera"
         return Group {
             if player.showsVideo {
                 VideoSurface(player: player.surfacePlayer)
-            } else if let url = URL(string: artwork), url.scheme == "https" {
+            } else if let url = URL(string: artwork), Self.isArtwork(url) {
                 AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { Ink.coal }
             } else if let image = UIImage(named: artwork) {
                 Image(uiImage: image).resizable().scaledToFill()
@@ -355,7 +389,7 @@ struct NowPlayingView: View {
                             HStack(spacing: 10) {
                                 let artwork = track.artwork.url(px: 100) ?? "statue-hera"
                                 Group {
-                                    if let url = URL(string: artwork), url.scheme == "https" {
+                                    if let url = URL(string: artwork), Self.isArtwork(url) {
                                         AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { Ink.coal }
                                     } else if let image = UIImage(named: artwork) {
                                         Image(uiImage: image).resizable().scaledToFill()
