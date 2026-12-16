@@ -8,6 +8,21 @@ import hashlib, os, sys
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 PROJ = os.path.join(ROOT, "AETHER-iOS.xcodeproj")
 
+
+def marketing_version(default: str = "3.1.0") -> str:
+    """The version the project already ships. Regenerating the project must not
+    quietly set the app back to an old version — the release tag's version wins."""
+    path = os.path.join(PROJ, "project.pbxproj")
+    try:
+        with open(path) as f:
+            for line in f:
+                line = line.strip()
+                if line.startswith("MARKETING_VERSION = "):
+                    return line.split("=", 1)[1].strip().rstrip(";")
+    except OSError:
+        pass
+    return default
+
 def uuid_for(key: str) -> str:
     return hashlib.sha1(key.encode()).hexdigest()[:24].upper()
 
@@ -20,9 +35,13 @@ def collect():
         for f in sorted(files):
             full = os.path.join(dirpath, f)
             rel = os.path.relpath(full, ROOT)
+            if rel == "Sources/AETHER/Resources/Assets.xcassets":
+                continue  # added once below as a folder reference
             if f.endswith(".swift"):
                 swift.append(rel)
-            else:
+            elif rel.startswith("Sources/AETHER/"):
+                # Resources of the AETHERCore package (its asset bundle) are packed by SwiftPM /
+                # the sync'd package, not copied loose into the app.
                 resources.append(rel)
     # Add the asset catalog as one folder reference.
     assets = os.path.join(ROOT, "Sources/AETHER/Resources/Assets.xcassets")
@@ -88,6 +107,7 @@ def main():
         by_dir[os.path.dirname(rel)].append(rel)
 
     lines = []
+    VERSION = marketing_version()
     lines.append("// !$*UTF8*$!")
     lines.append("{")
     lines.append("\tarchiveVersion = 1;")
@@ -148,11 +168,25 @@ def main():
     lines.append("\t\t\tisa = PBXGroup;")
     lines.append("\t\t\tchildren = (")
     for rel in by_dir.get("Sources/AETHERCore", []):
+        if rel.startswith("Sources/AETHERCore/Resources/"):
+            continue
         lines.append(f'\t\t\t\t{file_refs[rel]} /* {os.path.basename(rel)} */,')
+    if any(rel.startswith("Sources/AETHERCore/Resources/") for rel in file_refs):
+        lines.append(f'\t\t\t\t{uuid_for("group:AETHERCoreResources")} /* Resources */,')
     lines.append("\t\t\t);")
     lines.append("\t\t\tpath = AETHERCore;")
     lines.append("\t\t\tsourceTree = \"<group>\";")
     lines.append("\t\t};")
+    if any(rel.startswith("Sources/AETHERCore/Resources/") for rel in file_refs):
+        lines.append(f'\t\t{uuid_for("group:AETHERCoreResources")} /* Resources */ = {{')
+        lines.append("\t\t\tisa = PBXGroup;")
+        lines.append("\t\t\tchildren = (")
+        for rel in by_dir.get("Sources/AETHERCore/Resources", []):
+            lines.append(f'\t\t\t\t{file_refs[rel]} /* {os.path.basename(rel)} */,')
+        lines.append("\t\t\t);")
+        lines.append("\t\t\tpath = Resources;")
+        lines.append("\t\t\tsourceTree = \"<group>\";")
+        lines.append("\t\t};")
     # App group (flat + subgroups simplified: list all AETHER files, Resources folder)
     lines.append(f'\t\t{group_app} /* AETHER */ = {{')
     lines.append("\t\t\tisa = PBXGroup;")
@@ -163,13 +197,14 @@ def main():
     # DesignSystem / Views / Player as subgroups
     for sub, gid in [("DesignSystem", uuid_for("group:DesignSystem")),
                      ("Views", uuid_for("group:Views")),
-                     ("Player", uuid_for("group:Player"))]:
+                     ("Player", uuid_for("group:Player")),
+                     ("Services", uuid_for("group:Services"))]:
         lines.append(f'\t\t\t\t{gid} /* {sub} */,')
     lines.append("\t\t\t);")
     lines.append("\t\t\tpath = AETHER;")
     lines.append("\t\t\tsourceTree = \"<group>\";")
     lines.append("\t\t};")
-    for sub in ["DesignSystem", "Views", "Player"]:
+    for sub in ["DesignSystem", "Views", "Player", "Services"]:
         gid = uuid_for(f"group:{sub}")
         lines.append(f'\t\t{gid} /* {sub} */ = {{')
         lines.append("\t\t\tisa = PBXGroup;")
@@ -371,18 +406,19 @@ def main():
         lines.append("\t\t\t\tINFOPLIST_FILE = \"Sources/AETHER/Resources/Info.plist\";")
         lines.append("\t\t\t\tINFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;")
         lines.append("\t\t\t\tINFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;")
+        lines.append("\t\t\t\tINFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = \"UIInterfaceOrientationPortrait\";")
         lines.append("\t\t\t\tINFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = \"UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight\";")
         lines.append("\t\t\t\tIPHONEOS_DEPLOYMENT_TARGET = 17.0;")
         lines.append("\t\t\t\tLD_RUNPATH_SEARCH_PATHS = (")
         lines.append("\t\t\t\t\t\"$(inherited)\",")
         lines.append("\t\t\t\t\t\"@executable_path/Frameworks\",")
         lines.append("\t\t\t\t);")
-        lines.append("\t\t\t\tMARKETING_VERSION = 3.1.0;")
+        lines.append(f"\t\t\t\tMARKETING_VERSION = {VERSION};")
         lines.append("\t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = \"app.aether.ios\";")
         lines.append("\t\t\t\tPRODUCT_NAME = \"$(TARGET_NAME)\";")
         lines.append("\t\t\t\tSWIFT_EMIT_LOC_STRINGS = YES;")
         lines.append("\t\t\t\tSWIFT_VERSION = 5.0;")
-        lines.append("\t\t\t\tTARGETED_DEVICE_FAMILY = 2;")
+        lines.append("\t\t\t\tTARGETED_DEVICE_FAMILY = \"1,2\";")
         for k, v in extra.items():
             lines.append(f"\t\t\t\t{k} = {v};")
         lines.append("\t\t\t};")

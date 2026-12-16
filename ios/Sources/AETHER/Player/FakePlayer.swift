@@ -1,71 +1,562 @@
 // FakePlayer.swift — AETHER (iOS)
-// Fake player for the UI-validation stage: no audio, no AVFoundation playback
-// yet (real playback is a later phase). A timer advances position while playing.
-// GPL-3.0 — AETHER.
+// The app's one player. Demo-library tracks advance their position on a timer with no sound
+// ("fake data"); YouTube Music tracks resolve a real stream through AETHERCore's resolver and
+// play it with AVPlayer, with lock-screen controls, the Now Playing info centre and the audio
+// session handled here. GPL-3.0 — AETHER.
 
-import Foundation
+import AVFoundation
 import Combine
+import Foundation
+import MediaPlayer
+import UIKit
 
+@MainActor
 final class FakePlayer: ObservableObject {
     @Published var state = PlaybackState()
     @Published var currentTrack: Track
+    @Published private(set) var playbackError: String?
+    @Published private(set) var isLoadingStream = false
     let tracks: [Track]
+
+    /// What plays now, in order: the demo library while a demo track plays, otherwise the queue
+    /// the listener opened (a playlist, an album, a search result).
+    @Published private(set) var queue: [Track] = []
+
     private var timer: Timer?
+    private var audioPlayer: AVPlayer?
+    private var timeObserver: Any?
+    private var endObserver: NSObjectProtocol?
+    private var interruptionObserver: NSObjectProtocol?
+    private var itemStatusObservation: NSKeyValueObservation?
+    private var timeControlObservation: NSKeyValueObservation?
+    private var artworkTask: Task<Void, Never>?
+    private var artworkLoadedFor: String?
+    private var streamTask: Task<Void, Never>?
+    private var taskToken = 0
+    private var activeStreamID: String?
+    /// Songs whose stream was refused once already: the second refusal is the answer.
+    private var retriedStreamIDs: Set<String> = []
+    /// Refusals in a row, so an album the service won't serve at all doesn't flicker through itself.
+    private var consecutiveFailures = 0
+    private let streamResolver = YouTubeMusicStreamResolver()
+    private var remoteCommandsConfigured = false
 
     init(tracks: [Track] = FakeLibrary.tracks) {
         self.tracks = tracks
         self.currentTrack = tracks.first ?? Track(
             id: .of(source: "fake", key: "empty"), title: "Nothing", artists: [])
+        self.queue = tracks
         state.durationMsForProgress = currentTrack.durationMs
+        configureRemoteCommands()
+        configureAudioSessionNotifications()
     }
 
     var isPlaying: Bool { state.status == .playing }
     var progress: Double { state.progress }
 
-    func play(track: Track) {
-        if let idx = tracks.firstIndex(where: { $0.id == track.id }) {
-            state.trackIndex = idx
+    /// The rows to show as Up Next: from the current track on.
+    var upNextTracks: [Track] {
+        guard queue.indices.contains(state.trackIndex) else { return [] }
+        return Array(queue[state.trackIndex...])
+    }
+
+    /// The whole queue in order (now playing first), as Now Playing's Up Next lists it.
+    var queueTracks: [Track] { upNextTracks }
+
+    /// True when the current track is playing real audio (a resolved YouTube Music stream).
+    var isStreaming: Bool { activeStreamID != nil }
+
+    // MARK: Video
+
+    /// Whether the song's pictures are drawn instead of its cover.
+    @Published private(set) var showsVideo = false
+    /// The pictures' shape (width over height), so the surface never stretches them.
+    @Published private(set) var videoAspect = 16.0 / 9.0
+    /// The player the video surface draws from: the same one that plays the sound, so the two can
+    /// never drift apart.
+    var surfacePlayer: AVPlayer? { audioPlayer }
+    /// Only the service's songs have pictures; the demo library is cover art only.
+    var canShowVideo: Bool { currentTrack.id.source == YTSource.source && activeStreamID != nil }
+    /// What a portrait cover shows before any pictures have arrived.
+    private static let coverAspect = 1.0
+
+    /// The cover/pictures button: swaps between the song's pictures and its cover without losing
+    /// the place in the song.
+    func toggleVideo() {
+        guard canShowVideo else { return }
+        let turningOn = !showsVideo
+        showsVideo = turningOn
+        playbackError = nil
+        startStream(for: currentTrack, video: turningOn, resumeAtMs: state.positionMs)
+        objectWillChange.send()
+    }
+
+    /// What the player's asset must be fetched with: the service serves its streams only to the
+    /// client that asked for them.
+    private static func assetOptions(headers: [String: String], userAgent: String) -> [String: Any] {
+        var all = headers
+        all["User-Agent"] = userAgent
+        guard !all.isEmpty else { return [:] }
+        return ["AVURLAssetHTTPHeaderFieldsKey": all]
+    }
+
+    /// The song's sound and its silent pictures as one asset, so a single player keeps them in
+    /// step: two players would drift and would have to be paused, seeked and resumed together.
+    private static func joined(audio: AVURLAsset, video: AVURLAsset) async throws -> (composition: AVMutableComposition, aspect: Double) {
+        guard let audioTrack = try await audio.loadTracks(withMediaType: .audio).first,
+              let videoTrack = try await video.loadTracks(withMediaType: .video).first else {
+            throw VideoJoinError.noTracks
         }
-        currentTrack = track
-        state.durationMsForProgress = track.durationMs
+        let audioTime = try await audio.load(.duration)
+        let videoTime = try await video.load(.duration)
+        let composition = AVMutableComposition()
+        let sound = composition.addMutableTrack(withMediaType: .audio,
+                                               preferredTrackID: kCMPersistentTrackID_Invalid)
+        let pictures = composition.addMutableTrack(withMediaType: .video,
+                                                  preferredTrackID: kCMPersistentTrackID_Invalid)
+        try sound?.insertTimeRange(CMTimeRange(start: .zero, duration: audioTime), of: audioTrack, at: .zero)
+        try pictures?.insertTimeRange(CMTimeRange(start: .zero, duration: videoTime), of: videoTrack, at: .zero)
+        let transform = try await videoTrack.load(.preferredTransform)
+        pictures?.preferredTransform = transform
+        let natural = try await videoTrack.load(.naturalSize)
+        let shown = natural.applying(transform)
+        let aspect = shown.height > 0 ? Double(abs(shown.width / shown.height)) : 16.0 / 9.0
+        return (composition, aspect)
+    }
+
+    private enum VideoJoinError: Error { case noTracks }
+
+    // MARK: Demo library
+
+    func play(track: Track) {
+        play(queue: tracks, startAt: tracks.firstIndex(where: { $0.id == track.id }) ?? 0, openStreams: false)
+    }
+
+    /// Resolve and play the selected YouTube Music item in AETHER, keeping `queue` as Up Next.
+    func playYouTube(_ video: YouTubePlaylistVideo, queue: [YouTubePlaylistVideo] = []) async {
+        let list = queue.isEmpty ? [video] : queue
+        let queued = list.map { $0.playableTrack }
+        let start = queued.firstIndex(where: { $0.id.key == video.id }) ?? 0
+        play(queue: queued, startAt: start, openStreams: true)
+    }
+
+    /// Plays `track` within `queue` (the list that becomes Up Next from it).
+    func play(track: Track, in list: [Track]) {
+        let start = list.firstIndex(where: { $0.id == track.id }) ?? 0
+        play(queue: list.isEmpty ? [track] : list, startAt: start,
+             openStreams: track.id.source == YTSource.source)
+    }
+
+    func play(queue newQueue: [Track], startAt index: Int, openStreams: Bool = true) {
+        guard !newQueue.isEmpty else { return }
+        streamTask?.cancel()
+        streamTask = nil
+        clearAudioPlayer()
+        queue = newQueue
+        state.trackIndex = min(max(index, 0), newQueue.count - 1)
+        currentTrack = newQueue[state.trackIndex]
         state.positionMs = 0
-        state.play(tracks: tracks)
-        startTimer()
+        state.durationMsForProgress = currentTrack.durationMs
+        playbackError = nil
+        retriedStreamIDs.removeAll()
+        consecutiveFailures = 0
+        if openStreams && currentTrack.id.source == YTSource.source {
+            state.status = .loading
+            startStream(for: currentTrack, video: showsVideo)
+        } else {
+            activeStreamID = nil
+            showsVideo = false
+            state.status = .playing
+            updateNowPlayingInfo()
+            startTimer()
+        }
+        objectWillChange.send()
     }
+
+    func playQueueTrack(_ track: Track) {
+        guard let index = queue.firstIndex(where: { $0.id == track.id }) else { return }
+        play(queue: queue, startAt: index, openStreams: true)
+    }
+
+    // MARK: Transport
+
     func toggle() {
-        state.toggle(tracks: tracks)
+        if let audioPlayer, activeStreamID != nil {
+            if isPlaying {
+                audioPlayer.pause()
+                state.pause()
+            } else {
+                if state.status == .ended || state.positionMs >= (state.durationMsForProgress ?? Int64.max) {
+                    audioPlayer.seek(to: .zero)
+                    state.positionMs = 0
+                }
+                audioPlayer.play()
+                state.status = .playing
+            }
+            updateNowPlayingInfo()
+            objectWillChange.send()
+            return
+        }
+        if state.status == .loading && activeStreamID != nil { return }
+        state.toggle(tracks: queue)
         isPlaying ? startTimer() : stopTimer()
+        updateNowPlayingInfo()
     }
+
     func next() {
-        state.next(tracks: tracks)
-        currentTrack = tracks[state.trackIndex]
-        state.durationMsForProgress = currentTrack.durationMs
-        startTimer()
+        guard !queue.isEmpty else { return }
+        advance(by: 1)
     }
+
     func previous() {
-        state.previous(tracks: tracks)
-        currentTrack = tracks[state.trackIndex]
-        state.durationMsForProgress = currentTrack.durationMs
-        startTimer()
+        guard !queue.isEmpty else { return }
+        if state.positionMs > 3_000 {
+            seek(toMs: 0)
+            return
+        }
+        if state.shuffle && queue.count > 1 {
+            let candidates = queue.indices.filter { $0 != state.trackIndex }
+            if let pick = candidates.randomElement() {
+                play(queue: queue, startAt: pick, openStreams: queue[pick].id.source == YTSource.source)
+                return
+            }
+        }
+        advance(by: -1)
     }
+
+    private func advance(by delta: Int) {
+        guard !queue.isEmpty else { return }
+        if delta > 0, state.trackIndex == queue.count - 1, state.repeatMode == .off {
+            if let audioPlayer { audioPlayer.pause() } else { stopTimer() }
+            state.status = .ended
+            updateNowPlayingInfo()
+            objectWillChange.send()
+            return
+        }
+        let count = queue.count
+        let nextIndex: Int
+        if state.shuffle && count > 1 && delta > 0 {
+            let candidates = queue.indices.filter { $0 != state.trackIndex }
+            nextIndex = candidates.randomElement() ?? ((state.trackIndex + 1) % count)
+        } else {
+            nextIndex = (state.trackIndex + delta + count) % count
+        }
+        play(queue: queue, startAt: nextIndex, openStreams: queue[nextIndex].id.source == YTSource.source)
+    }
+
     func seek(fraction: Double) {
-        guard let d = currentTrack.durationMs else { return }
-        state.seek(toMs: Int64(Double(d) * fraction), durationMs: d)
+        let duration = state.durationMsForProgress ?? currentTrack.durationMs
+        guard let duration, duration > 0 else { return }
+        seek(toMs: Int64(Double(duration) * fraction))
     }
-    func toggleShuffle() { state.shuffle.toggle() }
+
+    func seek(toMs ms: Int64) {
+        let position = max(0, ms)
+        state.seek(toMs: position, durationMs: state.durationMsForProgress ?? currentTrack.durationMs)
+        if let audioPlayer {
+            audioPlayer.seek(to: CMTime(value: position, timescale: 1000), toleranceBefore: .zero, toleranceAfter: .zero)
+        }
+        updateNowPlayingInfo()
+        objectWillChange.send()
+    }
+
+    func toggleShuffle() {
+        state.shuffle.toggle()
+        objectWillChange.send()
+    }
+
     func cycleRepeat() {
         state.repeatMode = state.repeatMode == .off ? .all : (state.repeatMode == .all ? .one : .off)
+        objectWillChange.send()
     }
+
+    // MARK: Real streams
+
+    /// - Parameters:
+    ///   - video: whether the song's pictures are wanted too. They are silent on the service, so
+    ///     they are joined to the audio by a composition and one player keeps the two in step.
+    ///   - resumeAtMs: where playback carries on (switching between the cover and the pictures).
+    func startStream(for track: Track, video: Bool = false, resumeAtMs: Int64 = 0) {
+        let videoId = track.id.key
+        activeStreamID = videoId
+        taskToken += 1
+        let token = taskToken
+        isLoadingStream = true
+        stopTimer()
+        updateNowPlayingInfo()
+        streamTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                let stream = try await self.streamResolver.resolve(videoID: videoId)
+                guard !Task.isCancelled, self.taskToken == token, self.activeStreamID == videoId else { return }
+                self.configureAudioSession()
+                let audioAsset = AVURLAsset(url: stream.url,
+                                            options: Self.assetOptions(headers: stream.headers,
+                                                                       userAgent: stream.userAgent))
+                var asset: AVAsset = audioAsset
+                var aspect = Self.coverAspect
+                if video {
+                    do {
+                        let pictures = try await self.streamResolver.resolveVideo(videoID: videoId)
+                        let videoAsset = AVURLAsset(url: pictures.url,
+                                                    options: Self.assetOptions(headers: pictures.headers,
+                                                                               userAgent: stream.userAgent))
+                        let joined = try await Self.joined(audio: audioAsset, video: videoAsset)
+                        asset = joined.composition
+                        aspect = joined.aspect
+                    } catch {
+                        // The song has no pictures to show: keep the sound and say so plainly.
+                        guard self.taskToken == token, self.activeStreamID == videoId else { return }
+                        self.showsVideo = false
+                        self.playbackError = "This song has no video to show — playing the cover."
+                    }
+                }
+                guard !Task.isCancelled, self.taskToken == token, self.activeStreamID == videoId else { return }
+                let item = AVPlayerItem(asset: asset)
+                let player = self.audioPlayer ?? AVPlayer()
+                player.replaceCurrentItem(with: item)
+                self.audioPlayer = player
+                self.attachPlaybackObservers(to: player, item: item, videoId: videoId)
+                self.videoAspect = aspect
+                self.isLoadingStream = false
+                self.consecutiveFailures = 0
+                self.state.status = .playing
+                self.state.positionMs = resumeAtMs
+                self.state.durationMsForProgress = track.durationMs
+                if resumeAtMs > 0 {
+                    // In an async context `seek` resolves to its async form, which must be awaited.
+                    _ = await player.seek(to: CMTime(value: CMTimeValue(resumeAtMs), timescale: 1000),
+                                          toleranceBefore: .zero, toleranceAfter: .zero)
+                }
+                player.play()
+                self.updateNowPlayingInfo()
+                self.objectWillChange.send()
+            } catch is CancellationError {
+                return
+            } catch {
+                guard self.taskToken == token, self.activeStreamID == videoId else { return }
+                self.isLoadingStream = false
+                self.state.status = .error
+                self.playbackError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                self.updateNowPlayingInfo()
+                self.objectWillChange.send()
+                // Refused before it ever reached the player (region, age, removed): move on.
+                self.skipAfterRefusal(videoId: videoId)
+            }
+        }
+    }
+
+    /// The session a music player needs: `.playback` in the default mode keeps playing with the ring
+    /// switch off, and leaves AirPlay and Bluetooth routes alone. `.allowAirPlay` and
+    /// `.allowBluetoothA2DP` are only valid with the record categories — asking for them here makes
+    /// iOS answer `paramErr` (OSStatus -50), which used to be reported as the song failing to play
+    /// before a single byte of audio was fetched. A session that will not take the shape is not
+    /// worth losing the song over, so this says so and carries on.
+    /// A song the service will not serve must not end the queue: the message stays for a moment,
+    /// then the next row plays — three times at most, so an album refused wholesale settles on the
+    /// message instead of running through itself in a second.
+    private func skipAfterRefusal(videoId: String) {
+        guard currentTrack.id.key == videoId, !queue.isEmpty else { return }
+        consecutiveFailures += 1
+        guard consecutiveFailures <= 3, state.trackIndex < queue.count - 1 else { return }
+        let token = taskToken
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            guard let self, self.taskToken == token, self.currentTrack.id.key == videoId else { return }
+            self.advance(by: 1)
+        }
+    }
+
+    private func configureAudioSession() {
+        let session = AVAudioSession.sharedInstance()
+        do {
+            try session.setCategory(.playback, mode: .default)
+            try session.setActive(true)
+        } catch {
+            NSLog("AETHER: audio session not configured (%@); playing anyway", error.localizedDescription)
+        }
+    }
+
+    private func attachPlaybackObservers(to player: AVPlayer, item: AVPlayerItem, videoId: String) {
+        let token = taskToken
+        itemStatusObservation = item.observe(\.status, options: [.new]) { [weak self] item, _ in
+            Task { @MainActor [weak self] in
+                guard let self, self.taskToken == token, self.activeStreamID == videoId, item.status == .failed else { return }
+                // What was served for this song is refused: the next walk skips it.
+                Task { [resolver = self.streamResolver] in await resolver.forget(videoID: videoId) }
+                let place = self.state.positionMs
+                if self.retriedStreamIDs.insert(videoId).inserted {
+                    // One more walk, which now skips what was refused and asks the next app.
+                    self.state.status = .loading
+                    self.playbackError = nil
+                    self.startStream(for: self.currentTrack, video: self.showsVideo, resumeAtMs: place)
+                } else {
+                    self.playbackError = item.error?.localizedDescription ?? "The stream could not be decoded."
+                    self.state.status = .error
+                    self.skipAfterRefusal(videoId: videoId)
+                }
+                self.updateNowPlayingInfo()
+                self.objectWillChange.send()
+            }
+        }
+        timeControlObservation = player.observe(\.timeControlStatus, options: [.new]) { [weak self] player, _ in
+            Task { @MainActor [weak self] in
+                guard let self, self.taskToken == token, self.activeStreamID == videoId else { return }
+                switch player.timeControlStatus {
+                case .playing: self.state.status = .playing
+                case .waitingToPlayAtSpecifiedRate: self.state.status = .buffering
+                case .paused:
+                    if self.state.status != .ended && self.state.status != .error { self.state.status = .paused }
+                @unknown default: break
+                }
+                self.updateNowPlayingInfo()
+                self.objectWillChange.send()
+            }
+        }
+        let interval = CMTime(seconds: 0.25, preferredTimescale: 600)
+        timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
+            Task { @MainActor [weak self] in
+                guard let self, self.taskToken == token, self.activeStreamID == videoId else { return }
+                let ms = CMTimeGetSeconds(time) * 1000
+                if ms.isFinite { self.state.positionMs = Int64(max(0, ms)) }
+                let duration = CMTimeGetSeconds(item.duration)
+                if duration.isFinite && duration > 0 { self.state.durationMsForProgress = Int64(duration * 1000) }
+                self.objectWillChange.send()
+            }
+        }
+        endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if self.state.repeatMode == .one {
+                    self.seek(toMs: 0)
+                    self.audioPlayer?.play()
+                } else {
+                    self.advance(by: 1)
+                }
+            }
+        }
+    }
+
+    private func configureAudioSessionNotifications() {
+        interruptionObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification, object: AVAudioSession.sharedInstance(), queue: .main
+        ) { [weak self] notification in
+            Task { @MainActor [weak self] in
+                guard let self,
+                      let rawType = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                      let type = AVAudioSession.InterruptionType(rawValue: rawType) else { return }
+                switch type {
+                case .began:
+                    self.audioPlayer?.pause()
+                    if self.isPlaying { self.state.pause() }
+                case .ended:
+                    let rawOptions = notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+                    if AVAudioSession.InterruptionOptions(rawValue: rawOptions).contains(.shouldResume),
+                       self.activeStreamID != nil {
+                        self.audioPlayer?.play()
+                        self.state.status = .playing
+                    }
+                @unknown default: break
+                }
+                self.updateNowPlayingInfo()
+                self.objectWillChange.send()
+            }
+        }
+    }
+
+    private func configureRemoteCommands() {
+        guard !remoteCommandsConfigured else { return }
+        remoteCommandsConfigured = true
+        let center = MPRemoteCommandCenter.shared()
+        center.playCommand.addTarget { [weak self] _ in Task { @MainActor in self?.toggle() }; return .success }
+        center.pauseCommand.addTarget { [weak self] _ in Task { @MainActor in if self?.isPlaying == true { self?.toggle() } }; return .success }
+        center.togglePlayPauseCommand.addTarget { [weak self] _ in Task { @MainActor in self?.toggle() }; return .success }
+        center.nextTrackCommand.addTarget { [weak self] _ in Task { @MainActor in self?.next() }; return .success }
+        center.previousTrackCommand.addTarget { [weak self] _ in Task { @MainActor in self?.previous() }; return .success }
+        center.changePlaybackPositionCommand.addTarget { [weak self] event in
+            guard let event = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
+            Task { @MainActor in self?.seek(toMs: Int64(event.positionTime * 1000)) }
+            return .success
+        }
+    }
+
+    private func updateNowPlayingInfo() {
+        var info: [String: Any] = [
+            MPMediaItemPropertyTitle: currentTrack.title,
+            MPMediaItemPropertyArtist: currentTrack.artistLine,
+            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: Double(state.positionMs) / 1000
+        ]
+        if let duration = state.durationMsForProgress ?? currentTrack.durationMs {
+            info[MPMediaItemPropertyPlaybackDuration] = Double(duration) / 1000
+        }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        loadNowPlayingArtworkIfNeeded()
+    }
+
+    private func loadNowPlayingArtworkIfNeeded() {
+        guard artworkLoadedFor != currentTrack.id.value,
+              let raw = currentTrack.artwork.url(px: 400),
+              let url = URL(string: raw), url.scheme == "https" else { return }
+        artworkLoadedFor = currentTrack.id.value
+        artworkTask?.cancel()
+        artworkTask = Task { [weak self] in
+            guard let (data, _) = try? await URLSession.shared.data(from: url),
+                  let image = UIImage(data: data), !Task.isCancelled else { return }
+            guard let self, self.currentTrack.id.value == self.artworkLoadedFor else { return }
+            var info = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
+            info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+            MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        }
+    }
+
+    private func clearAudioPlayer() {
+        stopTimer()
+        if let timeObserver, let audioPlayer { audioPlayer.removeTimeObserver(timeObserver) }
+        timeObserver = nil
+        if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
+        endObserver = nil
+        itemStatusObservation = nil
+        timeControlObservation = nil
+        artworkTask?.cancel()
+        artworkTask = nil
+        artworkLoadedFor = nil
+        activeStreamID = nil
+        isLoadingStream = false
+        audioPlayer?.pause()
+        audioPlayer = nil
+    }
+
+    // MARK: Demo timer (no sound)
 
     private func startTimer() {
         stopTimer()
         timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
-            guard let self else { return }
-            let ended = self.state.tick(dtMs: 250, durationMs: self.currentTrack.durationMs)
-            if ended { self.next() }
-            self.objectWillChange.send()
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let ended = self.state.tick(dtMs: 250, durationMs: self.currentTrack.durationMs)
+                if ended {
+                    if self.state.repeatMode == .one {
+                        self.state.positionMs = 0
+                        self.state.status = .playing
+                    } else {
+                        self.advance(by: 1)
+                    }
+                }
+                self.objectWillChange.send()
+            }
         }
     }
-    private func stopTimer() { timer?.invalidate(); timer = nil }
-    deinit { stopTimer() }
+
+    private func stopTimer() {
+        timer?.invalidate()
+        timer = nil
+    }
+
+    deinit {
+        timer?.invalidate()
+        if let timeObserver, let audioPlayer { audioPlayer.removeTimeObserver(timeObserver) }
+        if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
+        if let interruptionObserver { NotificationCenter.default.removeObserver(interruptionObserver) }
+    }
 }

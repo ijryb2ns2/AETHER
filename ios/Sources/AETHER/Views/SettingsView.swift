@@ -1,0 +1,284 @@
+// SettingsView.swift — AETHER account connections and iPad settings.
+// GPL-3.0 — AETHER.
+
+import SwiftUI
+
+struct SettingsView: View {
+    @EnvironmentObject private var youtube: YouTubeMusicAccount
+    @EnvironmentObject private var player: FakePlayer
+    @EnvironmentObject private var router: MusicRouter
+    @State private var showConnectionSheet = false
+    @State private var showCreatePlaylist = false
+    @State private var newPlaylistTitle = ""
+    @State private var playlistToRename: YouTubePlaylist?
+    @State private var playlistToDelete: YouTubePlaylist?
+    @State private var editedPlaylistTitle = ""
+    var sidebarExpanded = true
+    var onToggleSidebar: () -> Void = {}
+    var onOpenNowPlaying: () -> Void = {}
+    var showsSidebarToggle = true
+    var bottomClearance: CGFloat = 120
+
+    var body: some View {
+        GeometryReader { geometry in
+            let compact = geometry.size.width < 500
+            ZStack {
+                Ink.black
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 24) {
+                        HStack(alignment: .center) {
+                            Text("Settings")
+                                .font(AETHERFont.monument(compact ? 54 : 64))
+                                .foregroundStyle(.white)
+                            Spacer()
+                            if showsSidebarToggle {
+                                SidebarToggleButton(expanded: sidebarExpanded, action: onToggleSidebar)
+                            }
+                        }
+                        .padding(.top, compact ? 12 : 24)
+
+                        VStack(alignment: .leading, spacing: 16) {
+                            Text("Connections")
+                                .font(AETHERFont.display(28))
+                                .foregroundStyle(.white)
+                            accountCard
+                        }
+
+                        PlaybackPreferencesView()
+
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("About this connection")
+                                .font(AETHERFont.display(22))
+                                .foregroundStyle(.white)
+                            Text("AETHER signs in to YouTube Music with the session Google’s sign-in page leaves behind (kept in the device Keychain), reads your home, playlists and search, and plays songs directly in AETHER. Signing in is optional: the demo library works without an account.")
+                                .font(AETHERFont.meta(14))
+                                .foregroundStyle(Ink.grey)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(.top, 4)
+                    }
+                    .frame(maxWidth: min(geometry.size.width - 2 * Ink.edgePadding, 900), alignment: .leading)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, Ink.edgePadding)
+                    .padding(.bottom, bottomClearance)
+                }
+            }
+        }
+        .background(Ink.black)
+        .task { await youtube.restoreSession() }
+        .sheet(isPresented: $showConnectionSheet) {
+            YouTubeMusicSignInView()
+                .environmentObject(youtube)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Ink.black)
+        }
+        .alert("Create playlist", isPresented: $showCreatePlaylist) {
+            TextField("Playlist name", text: $newPlaylistTitle)
+            Button("Create") {
+                let title = newPlaylistTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !title.isEmpty else { return }
+                Task { await youtube.createPlaylist(title: title) }
+                newPlaylistTitle = ""
+            }
+            Button("Cancel", role: .cancel) { newPlaylistTitle = "" }
+        } message: { Text("A private playlist will be created in your YouTube Music account.") }
+        .alert("Rename playlist", isPresented: Binding(get: { playlistToRename != nil }, set: { if !$0 { playlistToRename = nil } })) {
+            TextField("Playlist name", text: $editedPlaylistTitle)
+            Button("Save") {
+                if let playlist = playlistToRename {
+                    let title = editedPlaylistTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !title.isEmpty { Task { await youtube.renamePlaylist(playlist, title: title) } }
+                }
+                playlistToRename = nil
+            }
+            Button("Cancel", role: .cancel) { playlistToRename = nil }
+        }
+        .alert("Delete playlist?", isPresented: Binding(get: { playlistToDelete != nil }, set: { if !$0 { playlistToDelete = nil } })) {
+            Button("Delete", role: .destructive) {
+                if let playlist = playlistToDelete { Task { await youtube.deletePlaylist(playlist) } }
+                playlistToDelete = nil
+            }
+            Button("Cancel", role: .cancel) { playlistToDelete = nil }
+        } message: { Text("This removes the playlist from your YouTube Music account.") }
+    }
+
+    @ViewBuilder
+    private var accountCard: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 14) {
+                Image(systemName: "play.rectangle.fill")
+                    .font(.system(size: 24))
+                    .foregroundStyle(.white)
+                    .frame(width: 48, height: 48)
+                    .background(Ink.coal, in: RoundedRectangle(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("YouTube Music")
+                        .font(AETHERFont.body(18))
+                        .foregroundStyle(.white)
+                    Text(youtube.isConnected ? "YouTube Music connected" : "Sign in to sync your library")
+                        .font(AETHERFont.meta(12))
+                        .foregroundStyle(Ink.grey)
+                        .lineLimit(2)
+                }
+                Spacer(minLength: 8)
+                if youtube.isConnected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(Ink.signal)
+                        .accessibilityLabel("Connected")
+                }
+            }
+
+
+            HStack(spacing: 12) {
+                if youtube.isConnected {
+                    Button {
+                        Task { await youtube.refreshPlaylists() }
+                    } label: {
+                        Label("Refresh playlists", systemImage: "arrow.clockwise")
+                    }
+                    .disabled(youtube.isLoading)
+
+                    Button(role: .destructive) {
+                        youtube.disconnect()
+                    } label: {
+                        Label("Disconnect", systemImage: "rectangle.portrait.and.arrow.right")
+                    }
+                } else {
+                    Button { showConnectionSheet = true } label: {
+                        Label("Sign in to YouTube Music", systemImage: "person.crop.circle.badge.checkmark")
+                    }
+                }
+                if youtube.isLoading { ProgressView().tint(.white) }
+            }
+            .buttonStyle(.bordered)
+            .tint(.white)
+
+            if let message = youtube.errorMessage {
+                Label(message, systemImage: "exclamationmark.triangle")
+                    .font(AETHERFont.meta(12))
+                    .foregroundStyle(Ink.signal)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if !youtube.playlists.isEmpty {
+                Rectangle().fill(Ink.hairline).frame(height: 1)
+                HStack {
+                    Text("YOUR PLAYLISTS")
+                        .font(AETHERFont.micro(10))
+                        .tracking(1.6)
+                        .foregroundStyle(Ink.dim)
+                    Spacer()
+                    Button { showCreatePlaylist = true } label: {
+                        Label("New", systemImage: "plus")
+                            .font(AETHERFont.meta(11)).foregroundStyle(.white)
+                    }
+                    .buttonStyle(.plain)
+                }
+                LazyVStack(spacing: 8) {
+                    ForEach(youtube.playlists) { playlist in
+                        playlistRow(playlist)
+                    }
+                }
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Ink.coal.opacity(0.55), in: RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Ink.hairline, lineWidth: 1))
+    }
+
+    private func playlistRow(_ playlist: YouTubePlaylist) -> some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Button { Task { await youtube.togglePlaylist(playlist) } } label: {
+                    HStack(spacing: 10) {
+                        AsyncImage(url: playlist.artworkURL) { $0.resizable().scaledToFill() } placeholder: {
+                            RoundedRectangle(cornerRadius: 8).fill(Ink.coal)
+                                .overlay(Image(systemName: "music.note.list").foregroundStyle(Ink.grey))
+                        }
+                        .frame(width: 52, height: 52).clipShape(RoundedRectangle(cornerRadius: 8))
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(playlist.title).font(AETHERFont.body(15)).foregroundStyle(.white).lineLimit(1)
+                            Text("\(playlist.itemCount ?? 0) videos · \(playlist.subtitle)")
+                                .font(AETHERFont.meta(11)).foregroundStyle(Ink.grey).lineLimit(1)
+                        }
+                        Spacer(minLength: 2)
+                        Image(systemName: youtube.selectedPlaylistID == playlist.id ? "chevron.up" : "chevron.down")
+                            .foregroundStyle(Ink.grey)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                // The playlist's own page: art, Play, and every song with its menu.
+                Button { router.open(.playlist(id: playlist.id)) } label: {
+                    Image(systemName: "arrow.up.right.square")
+                        .font(.system(size: 15))
+                        .foregroundStyle(Ink.grey)
+                        .frame(width: 34, height: 52)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Open \(playlist.title)")
+            }
+
+            if youtube.selectedPlaylistID == playlist.id {
+                if youtube.loadingPlaylistIDs.contains(playlist.id) {
+                    ProgressView("Loading playlist…").tint(.white).frame(maxWidth: .infinity, alignment: .leading)
+                } else if let message = youtube.playlistErrors[playlist.id] {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(message).font(AETHERFont.meta(11)).foregroundStyle(Ink.signal)
+                        Button("Try again") { Task { await youtube.loadPlaylist(playlist) } }
+                            .font(AETHERFont.meta(12)).tint(.white)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    ForEach(youtube.videosByPlaylist[playlist.id] ?? []) { video in
+                        Button {
+                            Task {
+                                onOpenNowPlaying()
+                                await player.playYouTube(video, queue: youtube.videosByPlaylist[playlist.id] ?? [video])
+                            }
+                        } label: {
+                            HStack(spacing: 10) {
+                                AsyncImage(url: video.artworkURL) { $0.resizable().scaledToFill() } placeholder: {
+                                    RoundedRectangle(cornerRadius: 6).fill(Ink.coal)
+                                        .overlay(Image(systemName: "music.note").foregroundStyle(Ink.grey))
+                                }
+                                .frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 6))
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(video.title).font(AETHERFont.body(13)).foregroundStyle(.white).lineLimit(2)
+                                    Text(video.channelTitle).font(AETHERFont.meta(10)).foregroundStyle(Ink.grey).lineLimit(1)
+                                }
+                                Spacer(minLength: 2)
+                                Image(systemName: "arrow.up.right").font(.system(size: 11)).foregroundStyle(Ink.dim)
+                            }
+                            .padding(.vertical, 4).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu {
+                            if video.playlistEntryID != nil {
+                                Button("Remove from playlist", systemImage: "trash", role: .destructive) {
+                                    Task { await youtube.remove(video, from: playlist) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .padding(8)
+        .background(Ink.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 12))
+        .contextMenu {
+            Button("Rename playlist", systemImage: "pencil") {
+                editedPlaylistTitle = playlist.title
+                playlistToRename = playlist
+            }
+            Button("Delete playlist", systemImage: "trash", role: .destructive) {
+                playlistToDelete = playlist
+            }
+        }
+    }
+
+}

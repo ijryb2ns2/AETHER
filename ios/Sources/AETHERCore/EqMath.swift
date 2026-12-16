@@ -6,11 +6,11 @@
 
 import Foundation
 
-public enum EqShape: String, Sendable, CaseIterable {
+public enum EqShape: String, Sendable, CaseIterable, Codable {
     case peak, lowShelf, highShelf, lowPass, highPass
 }
 
-public struct EqFilter: Hashable, Equatable, Sendable {
+public struct EqFilter: Hashable, Equatable, Sendable, Codable {
     public let shape: EqShape
     public let hz: Double
     public let gainDb: Double

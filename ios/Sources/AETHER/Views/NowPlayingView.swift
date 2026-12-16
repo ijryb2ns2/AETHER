@@ -4,17 +4,26 @@
 // portrait/landscape flag — Phase 2b acceptance requirement.
 //
 //   Narrow (stacked):  cover on top, title, dial, controls below.
+//                      Compact widths (iPhone, width < 500) use the compact
+//                      tuning in NowPlayingLayout.stackedMetrics so the whole
+//                      instrument fits one phone screen; iPad portrait keeps
+//                      the roomier print.
 //   Wide (columns):    cover | title+dial+controls | queue/lyrics.
 //
-// Split-view, multitasking and iPad sizes all flow through GeometryReader.
+// Split-view, multitasking, iPhone and iPad sizes all flow through GeometryReader.
 // GPL-3.0 — AETHER (GHOSTxASR/AETHER).
 
+import AVFoundation
 import SwiftUI
 import UIKit
 
 struct NowPlayingView: View {
     @EnvironmentObject var player: FakePlayer
+    @EnvironmentObject private var favorites: FavoriteTracks
     @State private var queueCollapsed = false
+    @State private var showLyrics = false
+    @State private var showCastInfo = false
+    @State private var showVideoInfo = false
     var onClose: () -> Void = {}
 
     var body: some View {
@@ -23,7 +32,6 @@ struct NowPlayingView: View {
             let mode = NowPlayingLayout.mode(width: w, height: h)
             ZStack {
                 Ink.black
-                // Ambient light: fake cover colours as soft blobs (Ambient.kt idea, simplified).
                 ambient
                 if mode == .columns {
                     columns(width: w, height: h)
@@ -33,30 +41,56 @@ struct NowPlayingView: View {
             }
             .background(Ink.black)
         }
-        .background(Ink.black)
+        .background(Ink.black.ignoresSafeArea())
         .statusBarHidden(true)
+        .sheet(isPresented: $showLyrics) {
+            LyricsView(track: player.currentTrack)
+                .environmentObject(player)
+                .environmentObject(favorites)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Ink.black)
+        }
+        .alert("Casting isn’t available yet", isPresented: $showCastInfo) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("AETHER can open playlists in YouTube Music, but does not control Cast devices in this version.")
+        }
+        .alert("No video for this song", isPresented: $showVideoInfo) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(player.playbackError ?? "The service didn’t offer pictures for this recording. The sound plays on.")
+        }
     }
+
+    private var statusLine: String {
+        player.currentTrack.id.source == YTSource.source ? "YOUTUBE MUSIC · PLAYING IN AETHER" : "DEMO PREVIEW · NO AUDIO"
+    }
+
+    /// The one progress the dial, the time row and the lyrics all read: the player's.
+    private var positionMs: Int64 { player.state.positionMs }
 
     // MARK: - Narrow: cover top, controls bottom
 
     private func stacked(width: Double, height: Double) -> some View {
         let cover = NowPlayingLayout.stackedCoverSize(width: width, height: height)
+        let metrics = NowPlayingLayout.stackedMetrics(width: width)
         return ScrollView {
-            VStack(spacing: 16) {
+            VStack(spacing: CGFloat(metrics.spacing)) {
                 header()
                 coverView(width: CGFloat(cover))
-                titleBlock
+                titleBlock(titleSize: CGFloat(metrics.titleSize))
                 ClockDial(progress: player.progress) { player.seek(fraction: $0) }
-                    .frame(height: 180)
+                    .frame(height: CGFloat(metrics.dialHeight))
                     .padding(.horizontal, 24)
                 timeRow
-                controls()
-                    .padding(.vertical, 12)
-                Strapline(text: "Fake data — no audio yet")
-                    .padding(.top, 8)
+                controls(compact: metrics.compact)
+                    .padding(.vertical, metrics.compact ? 4 : 12)
+                Strapline(text: statusLine)
+                    .padding(.top, metrics.compact ? 0 : 8)
             }
             .padding(.horizontal, Ink.edgePadding)
-            .padding(.vertical, 16)
+            .padding(.vertical, CGFloat(metrics.verticalPadding))
         }
     }
 
@@ -79,12 +113,20 @@ struct NowPlayingView: View {
         let clockDrop = min(56, max(0, (artworkHeight - 380) * 0.15))
         return HStack(alignment: .top, spacing: CGFloat(NowPlayingLayout.columnsGap)) {
             // Portrait album art and the transparent control canvas use equal main-column widths.
-            VStack(spacing: 16) {
-                header(showQueueToggle: sidebarAvailable)
-                coverView(width: CGFloat(artworkWidth), height: CGFloat(artworkHeight))
-                titleBlock
+            // The column scrolls rather than clips: a long album name or a message must never have
+            // its last line pushed off the bottom of the window.
+            ScrollView(.vertical) {
+                VStack(spacing: 16) {
+                    header(showQueueToggle: sidebarAvailable)
+                    coverView(width: CGFloat(artworkWidth), height: CGFloat(artworkHeight))
+                    titleBlock()
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(width: CGFloat(columnWidth))
             }
-            .frame(width: CGFloat(columnWidth))
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(width: CGFloat(columnWidth), alignment: .top)
 
             VStack(spacing: 0) {
                 ClockDial(progress: player.progress) { player.seek(fraction: $0) }
@@ -93,7 +135,7 @@ struct NowPlayingView: View {
                     .padding(.top, CGFloat(clockDrop))
                 timeRow
                     .padding(.top, 12)
-                Strapline(text: "Fake data — no audio yet")
+                Strapline(text: statusLine)
                     .padding(.top, 12)
                 Spacer(minLength: 24)
                 controls(compact: columnWidth < 440)
@@ -149,9 +191,14 @@ struct NowPlayingView: View {
     }
 
     private func coverView(width: CGFloat, height: CGFloat? = nil) -> some View {
-        Group {
-            if let img = UIImage(named: player.currentTrack.artwork.url(px: 800) ?? "statue-hera") {
-                Image(uiImage: img).resizable().scaledToFill()
+        let artwork = player.currentTrack.artwork.url(px: 800) ?? "statue-hera"
+        return Group {
+            if player.showsVideo {
+                VideoSurface(player: player.surfacePlayer)
+            } else if let url = URL(string: artwork), url.scheme == "https" {
+                AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { Ink.coal }
+            } else if let image = UIImage(named: artwork) {
+                Image(uiImage: image).resizable().scaledToFill()
             } else { Ink.coal }
         }
         .frame(width: width, height: height ?? width)
@@ -160,10 +207,10 @@ struct NowPlayingView: View {
         .shadow(color: .black.opacity(0.6), radius: 24, y: 12)
     }
 
-    private var titleBlock: some View {
+    private func titleBlock(titleSize: CGFloat = 28) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(player.currentTrack.title)
-                .font(AETHERFont.display(28))
+                .font(AETHERFont.display(titleSize))
                 .foregroundStyle(.white)
                 .lineLimit(2)
             Text(player.currentTrack.artistLine)
@@ -176,17 +223,26 @@ struct NowPlayingView: View {
                     .tracking(1.2)
                     .foregroundStyle(Ink.dim)
             }
+            if player.state.status == .loading {
+                HStack(spacing: 8) {
+                    ProgressView().tint(Ink.grey).scaleEffect(0.8)
+                    Text("Resolving audio stream…").font(AETHERFont.meta(11)).foregroundStyle(Ink.grey)
+                }
+            }
+            if let error = player.playbackError {
+                Text(error).font(AETHERFont.meta(11)).foregroundStyle(Ink.signal).lineLimit(3)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var timeRow: some View {
         HStack {
-            Text(timeString(Int64(player.progress * Double(player.currentTrack.durationMs ?? 0))))
+            Text(timeString(positionMs))
                 .font(AETHERFont.micro(9))
                 .foregroundStyle(Ink.grey)
             Spacer()
-            Text(timeString(player.currentTrack.durationMs))
+            Text(timeString(player.state.durationMsForProgress ?? player.currentTrack.durationMs))
                 .font(AETHERFont.micro(9))
                 .foregroundStyle(Ink.grey)
         }
@@ -222,13 +278,26 @@ struct NowPlayingView: View {
                 .buttonStyle(.plain)
             }
             HStack(spacing: compact ? 10 : 24) {
-                Label("Lyrics", systemImage: "text.quote")
-                Label("Video", systemImage: "play.rectangle")
-                Label("Cast", systemImage: "tv")
-                Label("Keep", systemImage: "arrow.down.circle")
+                Button { showLyrics = true } label: {
+                    Label("Lyrics", systemImage: "text.quote")
+                }
+                Button { toggleVideo() } label: {
+                    Label(player.showsVideo ? "Cover" : "Video",
+                          systemImage: player.showsVideo ? "photo" : "play.rectangle")
+                }
+                .opacity(player.canShowVideo ? 1 : 0.5)
+                Button { showCastInfo = true } label: {
+                    Label("Cast", systemImage: "tv")
+                }
+                Button { favorites.toggle(player.currentTrack) } label: {
+                    Label(favorites.contains(player.currentTrack) ? "Saved" : "Keep",
+                          systemImage: favorites.contains(player.currentTrack) ? "heart.fill" : "heart")
+                }
             }
+            .buttonStyle(.plain)
             .font(AETHERFont.label(compact ? 8 : 9))
             .foregroundStyle(Ink.grey)
+            .labelStyle(.titleAndIcon)
         }
     }
 
@@ -238,40 +307,42 @@ struct NowPlayingView: View {
             ScrollView {
                 VStack(spacing: 4) {
                     ForEach(queuedTracks) { track in
-                        HStack(spacing: 10) {
-                            Group {
-                                if let img = UIImage(named: track.artwork.url(px: 100) ?? "statue-hera") {
-                                    Image(uiImage: img).resizable().scaledToFill()
-                                } else { Ink.coal }
+                        Button { player.playQueueTrack(track) } label: {
+                            HStack(spacing: 10) {
+                                let artwork = track.artwork.url(px: 100) ?? "statue-hera"
+                                Group {
+                                    if let url = URL(string: artwork), url.scheme == "https" {
+                                        AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { Ink.coal }
+                                    } else if let image = UIImage(named: artwork) {
+                                        Image(uiImage: image).resizable().scaledToFill()
+                                    } else { Ink.coal }
+                                }
+                                .frame(width: 36, height: 36)
+                                .clipShape(RoundedRectangle(cornerRadius: 6))
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(track.title).font(AETHERFont.body(13)).foregroundStyle(.white).lineLimit(1)
+                                    Text(track.artistLine).font(AETHERFont.meta(11)).foregroundStyle(Ink.grey).lineLimit(1)
+                                }
+                                Spacer()
                             }
-                            .frame(width: 36, height: 36)
-                            .clipShape(RoundedRectangle(cornerRadius: 6))
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(track.title).font(AETHERFont.body(13)).foregroundStyle(.white).lineLimit(1)
-                                Text(track.artistLine).font(AETHERFont.meta(11)).foregroundStyle(Ink.grey).lineLimit(1)
-                            }
-                            Spacer()
+                            .padding(6)
+                            .background(track.id == player.currentTrack.id ? Ink.coal : .clear,
+                                        in: RoundedRectangle(cornerRadius: 10))
                         }
-                        .padding(6)
-                        .background(track.id == player.currentTrack.id ? Ink.coal : .clear,
-                                    in: RoundedRectangle(cornerRadius: 10))
+                        .buttonStyle(.plain)
                     }
                 }
             }
             Divider().background(Ink.hairline)
             Strapline(text: "Lyrics")
-            Text("Words will appear here.\nFake data stage — no lyrics fetched.")
-                .font(AETHERFont.body(14))
-                .foregroundStyle(Ink.grey)
+            LyricsPanelView(track: player.currentTrack, positionMs: positionMs)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .padding(16)
         .glass(cornerRadius: 20)
     }
 
-    private var queuedTracks: [Track] {
-        guard let idx = FakeLibrary.index(of: player.currentTrack.id) else { return FakeLibrary.tracks }
-        return Array(FakeLibrary.tracks[idx...])
-    }
+    private var queuedTracks: [Track] { player.queueTracks }
 
     private var ambient: some View {
         // Four soft blobs from the cover's palette idea — static fake colours.
@@ -288,5 +359,41 @@ struct NowPlayingView: View {
         guard let ms else { return "--:--" }
         let s = Int(ms / 1000)
         return String(format: "%d:%02d", s / 60, s % 60)
+    }
+
+    // MARK: - Video
+
+    /// The pictures of the song being played, drawn by the player that plays its sound.
+    private func toggleVideo() {
+        guard player.canShowVideo else {
+            showVideoInfo = true
+            return
+        }
+        player.toggleVideo()
+    }
+}
+
+/// An `AVPlayerLayer` in SwiftUI: the service's pictures are silent and joined to the audio, so the
+/// layer draws from the same player the transport already drives.
+struct VideoSurface: UIViewRepresentable {
+    let player: AVPlayer?
+
+    func makeUIView(context: Context) -> PlayerLayerView {
+        let view = PlayerLayerView()
+        view.backgroundColor = .black
+        view.attach(player)
+        return view
+    }
+
+    func updateUIView(_ view: PlayerLayerView, context: Context) { view.attach(player) }
+}
+
+final class PlayerLayerView: UIView {
+    override class var layerClass: AnyClass { AVPlayerLayer.self }
+    private var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+
+    func attach(_ player: AVPlayer?) {
+        if playerLayer.player !== player { playerLayer.player = player }
+        playerLayer.videoGravity = .resizeAspect
     }
 }

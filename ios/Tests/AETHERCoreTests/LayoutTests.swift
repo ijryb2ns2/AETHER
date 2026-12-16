@@ -39,7 +39,7 @@ final class LayoutTests: XCTestCase {
         let artHeight = NowPlayingLayout.columnsArtworkHeight(width: 1180, height: 820, sideColumn: true)
         XCTAssertGreaterThan(artWidth, 160)
         XCTAssertGreaterThan(artHeight, artWidth)
-        XCTAssertLessThanOrEqual(artHeight, 820 - 220)
+        XCTAssertLessThanOrEqual(artHeight, 820 - NowPlayingLayout.columnsChromeHeight)
     }
     func testWideLayoutUsesPortraitArtworkAndEqualPlayerWidth() {
         let width = 1180.0, height = 820.0
@@ -48,7 +48,7 @@ final class LayoutTests: XCTestCase {
         let artWidth = NowPlayingLayout.columnsArtworkWidth(width: width, sideColumn: true)
         let artHeight = NowPlayingLayout.columnsArtworkHeight(width: width, height: height, sideColumn: true)
         XCTAssertEqual(artWidth, column - 16, accuracy: 0.001)
-        XCTAssertEqual(artHeight, min(artWidth * 1.5, height - 220), accuracy: 0.001)
+        XCTAssertEqual(artHeight, min(artWidth * 1.5, height - NowPlayingLayout.columnsChromeHeight), accuracy: 0.001)
         XCTAssertGreaterThan(artHeight, artWidth)
     }
     func testMediumLandscapeHidesSidebarInsteadOfSqueezingPlayer() {
@@ -58,9 +58,20 @@ final class LayoutTests: XCTestCase {
         let artWidth = NowPlayingLayout.columnsArtworkWidth(width: width, sideColumn: false)
         let artHeight = NowPlayingLayout.columnsArtworkHeight(width: width, height: height, sideColumn: false)
         XCTAssertEqual(artWidth, column - 16, accuracy: 0.001)
-        XCTAssertEqual(artHeight, height - 220, accuracy: 0.001)
+        XCTAssertEqual(artHeight, height - NowPlayingLayout.columnsChromeHeight, accuracy: 0.001)
         XCTAssertGreaterThan(artHeight, artWidth)
     }
+    /// The cover and everything under it have to fit the window, or the album line and any message
+    /// are pushed off the bottom — which is what the listener saw at tall iPad sizes.
+    func testTheCoverAndItsChromeFitTheWindow() {
+        for (width, height) in [(1180.0, 820.0), (1194.0, 834.0), (1366.0, 1024.0), (1568.0, 1076.0)] {
+            let side = NowPlayingLayout.showsSideColumn(width: width, height: height)
+            let art = NowPlayingLayout.columnsArtworkHeight(width: width, height: height, sideColumn: side)
+            XCTAssertLessThanOrEqual(art + NowPlayingLayout.columnsChromeHeight, height,
+                                     "\(Int(width))x\(Int(height)) leaves the last lines nowhere to go")
+        }
+    }
+
     func testQueueSidebarThresholdAndCollapseSpace() {
         XCTAssertTrue(NowPlayingLayout.showsSideColumn(width: 1180, height: 820))
         XCTAssertFalse(NowPlayingLayout.showsSideColumn(width: 1024, height: 768))
@@ -73,5 +84,46 @@ final class LayoutTests: XCTestCase {
         XCTAssertEqual(GridLayout.columns(width: 600), 2)
         XCTAssertEqual(GridLayout.columns(width: 1000), 3)
         XCTAssertEqual(GridLayout.columns(width: 1366), 4)
+    }
+
+    // iPhone + iPad interface: same content-width rules drive both devices.
+    func testAlbumColumnsOnPhoneAndPad() {
+        XCTAssertEqual(GridLayout.albumColumns(width: 280), 1)   // iPhone SE content
+        XCTAssertEqual(GridLayout.albumColumns(width: 353), 2)   // iPhone 15 content
+        XCTAssertEqual(GridLayout.albumColumns(width: 410), 2)   // iPhone Pro Max content
+        XCTAssertEqual(GridLayout.albumColumns(width: 460), 2)   // iPad portrait, sidebar shown
+        XCTAssertEqual(GridLayout.albumColumns(width: 664), 3)   // 12.9" iPad portrait, sidebar shown
+        XCTAssertEqual(GridLayout.albumColumns(width: 780), 3)   // iPad portrait, full width
+        XCTAssertEqual(GridLayout.albumColumns(width: 820), 3)   // iPad landscape, sidebar shown
+        XCTAssertEqual(GridLayout.albumColumns(width: 1140), 4)  // 11" iPad landscape, full width
+        XCTAssertEqual(GridLayout.albumColumns(width: 1326), 4)  // 12.9" iPad landscape, full width
+    }
+    func testLibraryColumnsOnPhoneAndPad() {
+        XCTAssertEqual(GridLayout.libraryColumns(width: 353), 1)
+        XCTAssertEqual(GridLayout.libraryColumns(width: 460), 1)
+        XCTAssertEqual(GridLayout.libraryColumns(width: 664), 2)
+        XCTAssertEqual(GridLayout.libraryColumns(width: 780), 2)
+    }
+    func testShellChromeFollowsAvailableWidth() {
+        XCTAssertEqual(ShellLayout.chrome(compactWidth: true), .bottomTabBar)   // iPhone, Slide Over
+        XCTAssertEqual(ShellLayout.chrome(compactWidth: false), .sidebar)       // iPad full screen
+    }
+    func testStackedMetricsCompactOnPhoneRoomierOnPad() {
+        // iPhone 15 portrait: compact tuning so the whole instrument fits one screen.
+        let phone = NowPlayingLayout.stackedMetrics(width: 393)
+        XCTAssertTrue(phone.compact)
+        XCTAssertEqual(phone.spacing, 8, accuracy: 0.001)
+        XCTAssertLessThan(phone.dialHeight, 180)
+        XCTAssertLessThan(phone.coverHeightFraction, 0.52)
+        // iPad portrait: the original roomier stacked layout, unchanged.
+        let pad = NowPlayingLayout.stackedMetrics(width: 820)
+        XCTAssertFalse(pad.compact)
+        XCTAssertEqual(pad.spacing, 16, accuracy: 0.001)
+        XCTAssertEqual(pad.dialHeight, 180, accuracy: 0.001)
+        XCTAssertEqual(pad.coverHeightFraction, 0.52, accuracy: 0.001)
+        // Phone cover fits the width with the 20pt edge padding on both sides.
+        let cover = NowPlayingLayout.stackedCoverSize(width: 393, height: 852)
+        XCTAssertGreaterThan(cover, 120)
+        XCTAssertLessThanOrEqual(cover, 393 - 40)
     }
 }
