@@ -8,7 +8,6 @@
 
 /* Begin PBXBuildFile section */
 		317767C1213F19E6DD1489F3 /* AETHERApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E28A98D9B1B8140338978F5 /* AETHERApp.swift */; };
-		65A29186DD9EAEA9CC54968B /* EqualiserEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60FC8948622E3F58181F7B65 /* EqualiserEngine.swift */; };
 		741C74D0FA12253ED3241B81 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAEAC7305A9920179CFA5898 /* ContentView.swift */; };
 		93DBA647E656A5A530CFB3A4 /* AETHERFont.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5965B1C72BEE66DCEE821DAB /* AETHERFont.swift */; };
 		4C8DC3C6BEE83FECF34211B5 /* ClockDial.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0954E5BF8322AD1CF102D8B /* ClockDial.swift */; };
@@ -16,6 +15,7 @@
 		898C2EFFE761E0140C5024BD /* HalftoneView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78889F5E0248DE762A2AAA3D /* HalftoneView.swift */; };
 		6B71CE43C8E60A8CF5538672 /* Ink.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDBB471CA00A6476278A7F0F /* Ink.swift */; };
 		5EFFCFDA59CD3401BA059ABE /* DeviceLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12CB5188F9B8C436EF8F4D3A /* DeviceLibrary.swift */; };
+		6E3C66B5D6FAFF080E9E056F /* EqualiserEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = E58AA599517F6DA5FAC7704D /* EqualiserEngine.swift */; };
 		A156CE44A6794E1738B5BECF /* FakePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F116B59D85E85187B94143D /* FakePlayer.swift */; };
 		96174A2908E883F45ED02550 /* FavoriteTracks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AE11ED438F572772B6B69E8 /* FavoriteTracks.swift */; };
 		1164C3948C87CBC31235A1B5 /* ListeningStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DB004EC7DB93A7C7323D9FC /* ListeningStats.swift */; };
@@ -85,7 +85,6 @@
 /* Begin PBXFileReference section */
 		3EFC13974112051702B78650 /* AETHER-iOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "AETHER-iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		2E28A98D9B1B8140338978F5 /* AETHERApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AETHERApp.swift; sourceTree = "<group>"; };
-		60FC8948622E3F58181F7B65 /* EqualiserEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EqualiserEngine.swift; sourceTree = "<group>"; };
 		CAEAC7305A9920179CFA5898 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		5965B1C72BEE66DCEE821DAB /* AETHERFont.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AETHERFont.swift; sourceTree = "<group>"; };
 		F0954E5BF8322AD1CF102D8B /* ClockDial.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClockDial.swift; sourceTree = "<group>"; };
@@ -93,6 +92,7 @@
 		78889F5E0248DE762A2AAA3D /* HalftoneView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HalftoneView.swift; sourceTree = "<group>"; };
 		CDBB471CA00A6476278A7F0F /* Ink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Ink.swift; sourceTree = "<group>"; };
 		12CB5188F9B8C436EF8F4D3A /* DeviceLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceLibrary.swift; sourceTree = "<group>"; };
+		E58AA599517F6DA5FAC7704D /* EqualiserEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EqualiserEngine.swift; sourceTree = "<group>"; };
 		7F116B59D85E85187B94143D /* FakePlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FakePlayer.swift; sourceTree = "<group>"; };
 		7AE11ED438F572772B6B69E8 /* FavoriteTracks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoriteTracks.swift; sourceTree = "<group>"; };
 		0DB004EC7DB93A7C7323D9FC /* ListeningStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListeningStats.swift; sourceTree = "<group>"; };
@@ -274,6 +274,7 @@
 			isa = PBXGroup;
 			children = (
 				12CB5188F9B8C436EF8F4D3A /* DeviceLibrary.swift */,
+				E58AA599517F6DA5FAC7704D /* EqualiserEngine.swift */,
 				7F116B59D85E85187B94143D /* FakePlayer.swift */,
 				7AE11ED438F572772B6B69E8 /* FavoriteTracks.swift */,
 				0DB004EC7DB93A7C7323D9FC /* ListeningStats.swift */,
@@ -412,7 +413,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				317767C1213F19E6DD1489F3 /* AETHERApp.swift in Sources */,
-				65A29186DD9EAEA9CC54968B /* EqualiserEngine.swift in Sources */,
 				741C74D0FA12253ED3241B81 /* ContentView.swift in Sources */,
 				93DBA647E656A5A530CFB3A4 /* AETHERFont.swift in Sources */,
 				4C8DC3C6BEE83FECF34211B5 /* ClockDial.swift in Sources */,
@@ -420,6 +420,7 @@
 				898C2EFFE761E0140C5024BD /* HalftoneView.swift in Sources */,
 				6B71CE43C8E60A8CF5538672 /* Ink.swift in Sources */,
 				5EFFCFDA59CD3401BA059ABE /* DeviceLibrary.swift in Sources */,
+				6E3C66B5D6FAFF080E9E056F /* EqualiserEngine.swift in Sources */,
 				A156CE44A6794E1738B5BECF /* FakePlayer.swift in Sources */,
 				96174A2908E883F45ED02550 /* FavoriteTracks.swift in Sources */,
 				1164C3948C87CBC31235A1B5 /* ListeningStats.swift in Sources */,

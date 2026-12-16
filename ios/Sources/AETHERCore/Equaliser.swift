@@ -129,7 +129,7 @@ public enum EQMath {
     /// The cascade's highest gain, in dB, over what can be heard: what has to come off first so a
     /// boost cannot clip.
     public static func peakDb(_ filters: [EQFilter], sampleRate fs: Double = drawnAt) -> Double {
-        let here = usable(filters, fs)
+        let here = usable(filters, sampleRate: fs)
         guard !here.isEmpty else { return 0 }
         let c = here.map { coefficients($0, sampleRate: fs) }
         let top = min(highest, fs * 0.49)
@@ -141,7 +141,7 @@ public enum EQMath {
     /// The curve in dB at `points` places, evenly along a logarithmic 20 Hz to 20 kHz.
     public static func curve(_ filters: [EQFilter], points: Int) -> [Double] {
         guard points > 1 else { return [] }
-        let c = usable(filters, drawnAt).map { coefficients($0, sampleRate: drawnAt) }
+        let c = usable(filters, sampleRate: drawnAt).map { coefficients($0, sampleRate: drawnAt) }
         return (0..<points).map { index in
             let hz = lowest * pow(highest / lowest, Double(index) / Double(points - 1))
             return c.reduce(0) { $0 + responseDb($1, hz: hz) }
