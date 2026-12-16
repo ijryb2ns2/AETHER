@@ -12,13 +12,14 @@ final class EqualiserTests: XCTestCase {
     func testAFlatPeakChangesNothing() {
         let filter = EQFilter(shape: .peak, hz: 1_000, gainDb: 0, q: 1)
         let c = EQMath.coefficients(filter)
-        XCTAssertEqual(c[0], 1, accuracy: 1e-9)
-        XCTAssertEqual(c[1], 0, accuracy: 1e-9)
-        XCTAssertEqual(c[2], 0, accuracy: 1e-9)
-        XCTAssertEqual(c[3], 0, accuracy: 1e-9)
-        XCTAssertEqual(c[4], 0, accuracy: 1e-9)
-        XCTAssertEqual(EQMath.responseDb(c, hz: 100), 0, accuracy: 1e-9)
-        XCTAssertEqual(EQMath.responseDb(c, hz: 10_000), 0, accuracy: 1e-9)
+        // Normalised, a 0 dB bell has the same numerator and denominator — which is what
+        // "changes nothing" means; the coefficients are not the identity, the response is.
+        XCTAssertEqual(c[0], 1, accuracy: 1e-12)
+        XCTAssertEqual(c[1], c[3], accuracy: 1e-12)
+        XCTAssertEqual(c[2], c[4], accuracy: 1e-12)
+        for hz in [20.0, 100, 1_000, 10_000, 19_000] {
+            XCTAssertEqual(EQMath.responseDb(c, hz: hz), 0, accuracy: 1e-9, "\(hz) Hz")
+        }
     }
 
     func testALowShelfLiftsTheBottomAndLeavesTheTop() {
