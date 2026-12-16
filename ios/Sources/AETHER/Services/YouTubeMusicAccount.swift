@@ -125,6 +125,7 @@ final class YouTubeMusicAccount: ObservableObject {
     private var lastSearchQuery = ""
     private var lastSearchFilter: YTSearchFilter?
     private var lastSearchNext: PageToken?
+    private var lastSuggestionQuery = ""
     @Published private(set) var canLoadMoreSearch = false
 
     init() {
@@ -192,10 +193,45 @@ final class YouTubeMusicAccount: ObservableObject {
 
     // MARK: Searching
 
-    func search(_ query: String) async {
+    /// What a search is narrowed to, as Android's search chips are. The page's own labels come
+    /// back in the listener's language, so the filter is written here from its kind instead.
+    enum SearchScope: String, CaseIterable, Identifiable {
+        case all = "All"
+        case songs = "Songs"
+        case albums = "Albums"
+        case artists = "Artists"
+        case playlists = "Playlists"
+
+        var id: String { rawValue }
+
+        /// AETHERCore's filter kinds: 1 songs, 3 albums, 4 artists, 7 playlists.
+        var kind: Int? {
+            switch self {
+            case .all: return nil
+            case .songs: return 1
+            case .albums: return 3
+            case .artists: return 4
+            case .playlists: return 7
+            }
+        }
+
+        var filter: YTSearchFilter? {
+            guard let kind else { return nil }
+            return YTSearchFilter(label: rawValue, params: YTSearchFilters.encoded(kind))
+        }
+    }
+
+    @Published private(set) var searchScope: SearchScope = .all
+    /// The albums, artists and playlists a search turned up: rows that open pages.
+    @Published private(set) var searchCollections: [YouTubeMusicHomeItem] = []
+    /// What the service suggests while typing.
+    @Published private(set) var suggestions: [String] = []
+
+    func search(_ query: String, scope: SearchScope = .all) async {
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !term.isEmpty else {
             searchResults = []
+            searchCollections = []
             searchError = nil
             canLoadMoreSearch = false
             return
@@ -204,17 +240,20 @@ final class YouTubeMusicAccount: ObservableObject {
         searchError = nil
         defer { isSearching = false }
         lastSearchQuery = term
-        lastSearchFilter = nil
-        let result = await client.search(query: term)
+        lastSearchFilter = scope.filter
+        searchScope = scope
+        let result = await client.search(query: term, filter: scope.filter)
         switch result {
         case .success(let results):
             lastSearchNext = results.next
             canLoadMoreSearch = results.next != nil
             searchResults = Self.videos(from: results.items)
+            searchCollections = results.items.compactMap(Self.homeItem)
         case .failure(let error):
             note(error)
             searchError = error.userMessage
             searchResults = []
+            searchCollections = []
             canLoadMoreSearch = false
         }
     }
@@ -228,12 +267,120 @@ final class YouTubeMusicAccount: ObservableObject {
         case .success(let page):
             lastSearchNext = page.next
             canLoadMoreSearch = page.next != nil
-            let seen = Set(searchResults.map { $0.id })
-            let more = Self.videos(from: page.items).filter { !seen.contains($0.id) }
+            let seenSongs = Set(searchResults.map { $0.id })
+            let more = Self.videos(from: page.items).filter { !seenSongs.contains($0.id) }
             searchResults.append(contentsOf: more)
+            let seenCollections = Set(searchCollections.map { $0.id })
+            searchCollections.append(contentsOf: page.items.compactMap(Self.homeItem)
+                .filter { !seenCollections.contains($0.id) })
         case .failure(let error):
             note(error)
             searchError = error.userMessage
+        }
+    }
+
+    /// What the service suggests while typing. The last answer for the last prefix wins, so a
+    /// slow reply to an older keystroke cannot overwrite the suggestions for what is in the field.
+    func suggest(_ query: String) async {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else {
+            suggestions = []
+            return
+        }
+        lastSuggestionQuery = term
+        let result = await client.suggestions(input: term)
+        guard case .success(let page) = result else {
+            if lastSuggestionQuery == term { suggestions = [] }
+            return
+        }
+        guard lastSuggestionQuery == term else { return }
+        suggestions = Array(page.queries.prefix(8))
+    }
+
+    // MARK: The library's own shelves (Android's Library tabs)
+
+    enum LibraryShelf: String, CaseIterable, Identifiable {
+        case playlists = "Playlists"
+        case albums = "Albums"
+        case artists = "Artists"
+        case liked = "Liked songs"
+
+        var id: String { rawValue }
+    }
+
+    @Published private(set) var libraryAlbums: [YouTubeMusicHomeItem] = []
+    @Published private(set) var libraryArtists: [YouTubeMusicHomeItem] = []
+    @Published private(set) var likedSongs: [YouTubePlaylistVideo] = []
+    @Published private(set) var loadingShelf: LibraryShelf?
+    @Published private(set) var shelfError: String?
+
+    /// Loads one of the account's shelves, once: the rest of it is the service's own pagination.
+    func loadLibrary(_ shelf: LibraryShelf) async {
+        guard store.load() != nil else {
+            shelfError = "Sign in to load your library."
+            return
+        }
+        switch shelf {
+        case .playlists: if !playlists.isEmpty { return }
+        case .albums: if !libraryAlbums.isEmpty { return }
+        case .artists: if !libraryArtists.isEmpty { return }
+        case .liked: if !likedSongs.isEmpty { return }
+        }
+        loadingShelf = shelf
+        shelfError = nil
+        defer { loadingShelf = nil }
+        switch shelf {
+        case .playlists:
+            await refreshPlaylists()
+        case .albums, .artists:
+            let browseId = shelf == .albums ? YouTubeMusic.libraryAlbums : YouTubeMusic.libraryArtists
+            var items: [MediaEntity] = []
+            switch await client.library(browseId: browseId) {
+            case .success(let page):
+                items = page.items
+                var next = page.next
+                var pages = 0
+                while pages < 4, let token = next, let continuation = YTMapping.continuation(token) {
+                    guard case .success(let rest) = await client.libraryMore(continuation: continuation) else { break }
+                    items.append(contentsOf: rest.items)
+                    next = rest.next
+                    pages += 1
+                }
+            case .failure(let error):
+                note(error)
+                shelfError = error.userMessage
+                return
+            }
+            let mapped = items.compactMap(Self.homeItem)
+            if shelf == .albums { libraryAlbums = mapped } else { libraryArtists = mapped }
+        case .liked:
+            switch await client.likedSongs() {
+            case .success(let page):
+                likedSongs = page.tracks.map(YouTubePlaylistVideo.init(track:))
+            case .failure(let error):
+                note(error)
+                shelfError = error.userMessage
+            }
+        }
+    }
+
+    /// Likes a song into the account, as the track menu does on Android. Keep stays on the phone;
+    /// this is the account's own like, and the liked songs shelf follows it.
+    func setLiked(_ liked: Bool, for video: YouTubePlaylistVideo) async {
+        guard store.load() != nil else {
+            errorMessage = "Sign in to like songs in YouTube Music."
+            return
+        }
+        switch await client.like(videoId: video.id, liked: liked) {
+        case .success:
+            if liked {
+                if !likedSongs.contains(where: { $0.id == video.id }) { likedSongs.insert(video, at: 0) }
+            } else {
+                likedSongs.removeAll { $0.id == video.id }
+            }
+        case .failure(let error):
+            note(error)
+            errorMessage = error.userMessage
         }
     }
 

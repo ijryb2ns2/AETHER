@@ -89,6 +89,38 @@ artist — opens its own page (`Sources/AETHER/Views/CollectionPageView.swift`,
 - Long-press a Listen tile for **Play all**, the old one-tap behaviour.
 - Settings' playlist rows carry an open-page control (`↗`) beside the inline expander.
 
+## What the Android app does, and what this port does with it
+
+Brought across in 3.5.0 (or earlier), working in this build:
+
+| Android | iOS |
+| --- | --- |
+| YouTube Music home, chips, shelves | Listen, with the listener's own home |
+| Search, with the service's filters and suggestions | Library's field: All / Songs / Albums / Artists / Playlists, suggestions while typing |
+| Library tabs (playlists, albums, artists, liked songs) | Library's shelf switcher; tiles open their pages |
+| Album / artist pages, track menus | Pages since 3.4.0; menus carry Play next, Add to queue, Add to playlist, Like in YouTube Music, Remove from playlist |
+| Play next / add to queue / queue editing | Player queue: `playNext`, `addToQueue`, `removeFromQueue`; Up Next rows have the menu |
+| Sleep timer | Now Playing's menu: 15–90 minutes, or after this song, with the countdown in the status line |
+| Crossfade / Automix preferences | Stored, not applied (see below) |
+| Equaliser | Not ported — see below |
+| Lyrics: Verse / Constellations / Line, Romanise, Latin first | All three layouts and both romanise settings |
+| Data saver | Asks the service for the smaller stream (`efficient`) |
+| Sleep timer, haptics, reduce motion | Haptics on the transport; Reduce motion stops page transitions travelling |
+| Output route | The system route button in Now Playing (AirPlay, Bluetooth, wired) |
+| Cast (Google Cast) | Not available; the Cast button says so |
+| Downloads / offline, local files, sources/addons, transfer, widget, metal cards, listening stats | Not ported |
+
+Not portable as things stand, with the reason:
+
+- **Equaliser** — the player is `AVPlayer` on a resolved stream; there is no sample tap to filter.
+  An EQ needs the audio path rebuilt on `AVAudioEngine` (and the service's streams fed through it),
+  which is a rewrite of playback rather than a screen.
+- **Automix** — needs the on-device tempo/beat/phrase analysis the Android player runs.
+- **Cast** — needs the Google Cast SDK and its receiver registration; the app builds with SwiftPM
+  only and no third-party binaries.
+- **Downloads / offline** — needs a storage design (and a decision about the service's terms), plus
+  local-file playback; nothing is hidden behind a button that pretends otherwise.
+
 ## iPhone acceptance checklist
 
 1. **Portrait full-screen** — bottom glass tab bar (Listen · Library · About) with the mini player above it; Listen shows 2 album columns (1 on iPhone SE); nothing scrolls under the tab bar or the sensor housing.

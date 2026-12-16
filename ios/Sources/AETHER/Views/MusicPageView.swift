@@ -9,6 +9,7 @@ import SwiftUI
 /// The stack of open pages, drawn over the room below.
 struct MusicPageView: View {
     @EnvironmentObject private var router: MusicRouter
+    @AppStorage("aether.settings.reduceMotion") private var reduceMotion = false
     var onOpenNowPlaying: () -> Void = {}
 
     var body: some View {
@@ -28,7 +29,8 @@ struct MusicPageView: View {
                 .transition(.move(edge: .trailing).combined(with: .opacity))
             }
         }
-        .animation(.snappy(duration: 0.26), value: router.stack)
+        // Settings → Feel → Reduce motion: pages arrive, they do not travel.
+        .animation(reduceMotion ? nil : .snappy(duration: 0.26), value: router.stack)
     }
 }
 

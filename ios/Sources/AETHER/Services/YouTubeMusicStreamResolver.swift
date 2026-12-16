@@ -65,7 +65,9 @@ final class YouTubeMusicStreamResolver: @unchecked Sendable {
     }
 
     /// AAC first: AVPlayer decodes it everywhere, while Opus in WebM not on every device.
-    func resolve(videoID: String) async throws -> YouTubeAudioStream {
+    /// - Parameter efficient: Settings → Data saver — let the service pick the smaller stream,
+    ///   as Android's efficient flag does, instead of the best one up to the format's limit.
+    func resolve(videoID: String, efficient: Bool = false) async throws -> YouTubeAudioStream {
         guard !videoID.isEmpty,
               videoID.range(of: #"^[A-Za-z0-9_-]{6,20}$"#, options: .regularExpression) != nil else {
             throw StreamResolveError.invalidVideoID
@@ -77,7 +79,7 @@ final class YouTubeMusicStreamResolver: @unchecked Sendable {
         guard !pagePrefixes.contains(where: { videoID.hasPrefix($0) }) else {
             throw StreamResolveError.unavailable("this row opens a page rather than playing a recording")
         }
-        switch await resolver.resolve(videoId: videoID, preferMP4: true) {
+        switch await resolver.resolve(videoId: videoID, efficient: efficient, preferMP4: true) {
         case .success(let stream):
             guard let url = URL(string: stream.url) else { throw StreamResolveError.noPlayableFormat }
             let userAgent = stream.headers["User-Agent"] ?? ""

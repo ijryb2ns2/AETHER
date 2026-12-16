@@ -40,6 +40,21 @@ final class FakePlayer: ObservableObject {
     private var consecutiveFailures = 0
     private let streamResolver = YouTubeMusicStreamResolver()
     private var remoteCommandsConfigured = false
+    private var sleepCheckTimer: Timer?
+
+    /// Settings → Sound → Data saver: ask the service for the smaller stream.
+    private static var dataSaver: Bool {
+        UserDefaults.standard.bool(forKey: "aether.settings.dataSaver")
+    }
+
+    /// Settings → Feel → Haptics, read at the moment of the tap.
+    private static var hapticsOn: Bool {
+        (UserDefaults.standard.object(forKey: "aether.settings.haptics") as? Bool) ?? true
+    }
+    private func feel(_ style: UIImpactFeedbackGenerator.FeedbackStyle = .light) {
+        guard Self.hapticsOn else { return }
+        UIImpactFeedbackGenerator(style: style).impactOccurred()
+    }
 
     init(tracks: [Track] = FakeLibrary.tracks) {
         self.tracks = tracks
@@ -62,6 +77,106 @@ final class FakePlayer: ObservableObject {
 
     /// The whole queue in order (now playing first), as Now Playing's Up Next lists it.
     var queueTracks: [Track] { upNextTracks }
+
+    // MARK: Editing the queue
+
+    /// Puts `track` straight after the one playing, the way Android's track menu does.
+    func playNext(_ track: Track) {
+        guard !queue.isEmpty else {
+            addToQueue(track)
+            return
+        }
+        if let existing = queue.firstIndex(where: { $0.id == track.id }) {
+            guard existing != state.trackIndex else { return }
+            queue.remove(at: existing)
+            if existing < state.trackIndex { state.trackIndex -= 1 }
+        }
+        queue.insert(track, at: min(state.trackIndex + 1, queue.count))
+        objectWillChange.send()
+    }
+
+    /// Adds `track` at the end of Up Next, once: a queue that already holds it keeps one copy.
+    func addToQueue(_ track: Track) {
+        guard !queue.contains(where: { $0.id == track.id }) else { return }
+        queue.append(track)
+        objectWillChange.send()
+    }
+
+    /// Takes a song out of Up Next. The song playing now stays: it is what "now" means.
+    func removeFromQueue(_ track: Track) {
+        guard let index = queue.firstIndex(where: { $0.id == track.id }),
+              index != state.trackIndex, queue.count > 1 else { return }
+        queue.remove(at: index)
+        if index < state.trackIndex { state.trackIndex -= 1 }
+        objectWillChange.send()
+    }
+
+    // MARK: Sleep timer
+
+    /// Android's SleepTimer: stop after a while, or after the song playing now.
+    struct SleepTimerState: Equatable {
+        var endsAt: Date?
+        var atEndOfTrack = false
+        var isOn: Bool { endsAt != nil || atEndOfTrack }
+        var remaining: TimeInterval? {
+            guard let endsAt else { return nil }
+            return max(0, endsAt.timeIntervalSinceNow)
+        }
+    }
+
+    @Published private(set) var sleepTimer = SleepTimerState()
+
+    /// Stop in `minutes`; a new choice replaces the old one.
+    func startSleepTimer(minutes: Int) {
+        sleepTimer = SleepTimerState(endsAt: Date().addingTimeInterval(TimeInterval(minutes) * 60))
+        startSleepClock()
+        objectWillChange.send()
+    }
+
+    /// Stop when the song now playing has played out.
+    func sleepAtEndOfTrack() {
+        sleepTimer = SleepTimerState(endsAt: nil, atEndOfTrack: true)
+        sleepCheckTimer?.invalidate()
+        sleepCheckTimer = nil
+        objectWillChange.send()
+    }
+
+    func cancelSleepTimer() {
+        sleepTimer = SleepTimerState()
+        sleepCheckTimer?.invalidate()
+        sleepCheckTimer = nil
+        objectWillChange.send()
+    }
+
+    /// Pause where we are and put the timer away. The queue stays.
+    private func sleepTimerFired() {
+        sleepTimer = SleepTimerState()
+        sleepCheckTimer?.invalidate()
+        sleepCheckTimer = nil
+        audioPlayer?.pause()
+        if isPlaying { state.pause() }
+        stopTimer()
+        updateNowPlayingInfo()
+        objectWillChange.send()
+    }
+
+    private func startSleepClock() {
+        sleepCheckTimer?.invalidate()
+        guard sleepTimer.endsAt != nil else {
+            sleepCheckTimer = nil
+            return
+        }
+        sleepCheckTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, let endsAt = self.sleepTimer.endsAt else { return }
+                if Date() >= endsAt {
+                    self.sleepTimerFired()
+                } else {
+                    self.objectWillChange.send()
+                }
+            }
+        }
+    }
 
     /// True when the current track is playing real audio (a resolved YouTube Music stream).
     var isStreaming: Bool { activeStreamID != nil }
@@ -181,6 +296,7 @@ final class FakePlayer: ObservableObject {
     // MARK: Transport
 
     func toggle() {
+        feel(.soft)
         if let audioPlayer, activeStreamID != nil {
             if isPlaying {
                 audioPlayer.pause()
@@ -205,11 +321,13 @@ final class FakePlayer: ObservableObject {
 
     func next() {
         guard !queue.isEmpty else { return }
+        feel(.light)
         advance(by: 1)
     }
 
     func previous() {
         guard !queue.isEmpty else { return }
+        feel(.light)
         if state.positionMs > 3_000 {
             seek(toMs: 0)
             return
@@ -287,7 +405,7 @@ final class FakePlayer: ObservableObject {
         streamTask = Task { [weak self] in
             guard let self else { return }
             do {
-                let stream = try await self.streamResolver.resolve(videoID: videoId)
+                let stream = try await self.streamResolver.resolve(videoID: videoId, efficient: Self.dataSaver)
                 guard !Task.isCancelled, self.taskToken == token, self.activeStreamID == videoId else { return }
                 self.configureAudioSession()
                 let audioAsset = AVURLAsset(url: stream.url,
@@ -427,6 +545,10 @@ final class FakePlayer: ObservableObject {
         endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
+                if self.sleepTimer.atEndOfTrack {
+                    self.sleepTimerFired()
+                    return
+                }
                 if self.state.repeatMode == .one {
                     self.seek(toMs: 0)
                     self.audioPlayer?.play()
@@ -535,6 +657,10 @@ final class FakePlayer: ObservableObject {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 let ended = self.state.tick(dtMs: 250, durationMs: self.currentTrack.durationMs)
+                if ended, self.sleepTimer.atEndOfTrack {
+                    self.sleepTimerFired()
+                    return
+                }
                 if ended {
                     if self.state.repeatMode == .one {
                         self.state.positionMs = 0
@@ -555,6 +681,7 @@ final class FakePlayer: ObservableObject {
 
     deinit {
         timer?.invalidate()
+        sleepCheckTimer?.invalidate()
         if let timeObserver, let audioPlayer { audioPlayer.removeTimeObserver(timeObserver) }
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
         if let interruptionObserver { NotificationCenter.default.removeObserver(interruptionObserver) }

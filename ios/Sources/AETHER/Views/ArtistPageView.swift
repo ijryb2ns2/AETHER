@@ -163,6 +163,17 @@ struct ArtistPageView: View {
                             } label: {
                                 Label("Play from here", systemImage: "play.fill")
                             }
+                            Button { player.playNext(video.playableTrack) } label: {
+                                Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward")
+                            }
+                            Button { player.addToQueue(video.playableTrack) } label: {
+                                Label("Add to queue", systemImage: "text.append")
+                            }
+                            Button {
+                                Task { await youtube.setLiked(true, for: video) }
+                            } label: {
+                                Label("Like in YouTube Music", systemImage: "hand.thumbsup")
+                            }
                             if !youtube.playlists.isEmpty {
                                 Menu {
                                     ForEach(youtube.playlists) { playlist in

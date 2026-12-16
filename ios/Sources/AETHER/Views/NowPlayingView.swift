@@ -63,8 +63,18 @@ struct NowPlayingView: View {
         }
     }
 
+    /// How long the sleep timer has left, as a clock reads it.
+    private func sleepText(_ seconds: TimeInterval) -> String {
+        let total = Int(seconds.rounded(.up))
+        if total >= 3600 { return "\(total / 3600) h \(String(format: "%02d", (total % 3600) / 60)) m" }
+        return String(format: "%d:%02d", total / 60, total % 60)
+    }
+
     private var statusLine: String {
-        player.currentTrack.id.source == YTSource.source ? "YOUTUBE MUSIC · PLAYING IN AETHER" : "DEMO PREVIEW · NO AUDIO"
+        if let remaining = player.sleepTimer.remaining { return "Sleep in \(sleepText(remaining))" }
+        if player.sleepTimer.atEndOfTrack { return "Sleep after this song" }
+        return player.currentTrack.id.source == YTSource.source
+            ? "YOUTUBE MUSIC · PLAYING IN AETHER" : "DEMO PREVIEW · NO AUDIO"
     }
 
     /// The one progress the dial, the time row and the lyrics all read: the player's.
@@ -182,10 +192,36 @@ struct NowPlayingView: View {
                     }
                     .accessibilityLabel(queueCollapsed ? "Show Up Next" : "Hide Up Next")
                 }
-                Image(systemName: "ellipsis")
-                    .foregroundStyle(.white)
-                    .padding(10)
-                    .glass(cornerRadius: 20)
+                Menu {
+                    Section("Sleep timer") {
+                        if player.sleepTimer.isOn {
+                            Button("Turn it off", role: .destructive) { player.cancelSleepTimer() }
+                        }
+                        ForEach([15, 30, 45, 60, 90], id: \.self) { minutes in
+                            Button("\(minutes) minutes") { player.startSleepTimer(minutes: minutes) }
+                        }
+                        Button("After this song") { player.sleepAtEndOfTrack() }
+                    }
+                    Section {
+                        Button { showLyrics = true } label: {
+                            Label("Lyrics", systemImage: "text.quote")
+                        }
+                        Button { toggleVideo() } label: {
+                            Label(player.showsVideo ? "Show the cover" : "Show the video",
+                                  systemImage: player.showsVideo ? "photo" : "play.rectangle")
+                        }
+                        Button { favorites.toggle(player.currentTrack) } label: {
+                            Label(favorites.contains(player.currentTrack) ? "Remove from Keep" : "Keep this song",
+                                  systemImage: favorites.contains(player.currentTrack) ? "heart.slash" : "heart")
+                        }
+                    }
+                } label: {
+                    Image(systemName: player.sleepTimer.isOn ? "moon.zzz.fill" : "ellipsis")
+                        .foregroundStyle(player.sleepTimer.isOn ? Ink.signal : .white)
+                        .padding(10)
+                        .glass(cornerRadius: 20)
+                }
+                .accessibilityLabel("Player options")
             }
         }
     }
@@ -286,6 +322,14 @@ struct NowPlayingView: View {
                           systemImage: player.showsVideo ? "photo" : "play.rectangle")
                 }
                 .opacity(player.canShowVideo ? 1 : 0.5)
+                VStack(spacing: 4) {
+                    AirPlayRoutePicker()
+                        .frame(width: 26, height: 22)
+                    Text("Output")
+                        .font(AETHERFont.label(compact ? 8 : 9))
+                        .foregroundStyle(Ink.grey)
+                }
+                .accessibilityLabel("Choose where the sound goes")
                 Button { showCastInfo = true } label: {
                     Label("Cast", systemImage: "tv")
                 }
@@ -330,6 +374,19 @@ struct NowPlayingView: View {
                                         in: RoundedRectangle(cornerRadius: 10))
                         }
                         .buttonStyle(.plain)
+                        .contextMenu {
+                            Button { player.playQueueTrack(track) } label: {
+                                Label("Play now", systemImage: "play.fill")
+                            }
+                            Button { player.playNext(track) } label: {
+                                Label("Play next", systemImage: "text.line.first.and.arrowtriangle.forward")
+                            }
+                            if track.id != player.currentTrack.id {
+                                Button(role: .destructive) { player.removeFromQueue(track) } label: {
+                                    Label("Remove from queue", systemImage: "minus.circle")
+                                }
+                            }
+                        }
                     }
                 }
             }

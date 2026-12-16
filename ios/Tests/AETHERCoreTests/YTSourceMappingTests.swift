@@ -77,4 +77,19 @@ final class YTSourceMappingTests: XCTestCase {
             XCTAssertTrue(track.available, track.title)
         }
     }
+
+    func testTheSearchFiltersAetherWritesSelectTheKindItNames() {
+        // The pages' own labels arrive in the listener's language, so the app writes the
+        // filter from the kind: Songs 1, albums 3, artists 4, playlists 7 (SearchFilters.kt).
+        for kind in [1, 3, 4, 7] {
+            let params = YTSearchFilters.encoded(kind)
+            XCTAssertEqual(YTSearchFilters.kindOf(params), kind, "kind \(kind) round-trips")
+        }
+    }
+
+    func testTheSongsFilterIsTheOneAetherWritesWhenThePageOffersNone() {
+        XCTAssertEqual(YTSearchFilters.songs([]), YTSearchFilters.encoded(YTSearchFilters.songsKind))
+        let pageFilter = YTSearchFilter(label: "Canciones", params: YTSearchFilters.encoded(1))
+        XCTAssertEqual(YTSearchFilters.songs([pageFilter]), pageFilter.params)
+    }
 }
