@@ -102,7 +102,7 @@ Brought across in 3.5.0 (or earlier), working in this build:
 | Play next / add to queue / queue editing | Player queue: `playNext`, `addToQueue`, `removeFromQueue`; Up Next rows have the menu |
 | Sleep timer | Now Playing's menu: 15–90 minutes, or after this song, with the countdown in the status line |
 | Crossfade / Automix preferences | Stored, not applied (see below) |
-| Equaliser | Not ported — see below |
+| Equaliser | Seven tunings, drawn and applied; songs on the phone only (see below) |
 | Lyrics: Verse / Constellations / Line, Romanise, Latin first | All three layouts and both romanise settings |
 | Data saver | Asks the service for the smaller stream (`efficient`) |
 | Sleep timer, haptics, reduce motion | Haptics on the transport; Reduce motion stops page transitions travelling |
@@ -111,18 +111,21 @@ Brought across in 3.5.0 (or earlier), working in this build:
 | Local files (OnThisPhone, MusicFolders) | Library → On phone: Import files copies them in and reads their tags; Downloads holds what was kept |
 | History | Library → History, from the account's own history |
 | Start radio (Station) | On any song: Start radio, the service's list round it |
+| Equaliser (Equaliser.kt, EqMath, EqTunings) | Settings → Equaliser: the same seven tunings and the same RBJ filter arithmetic, drawn and applied; shapes songs on the phone (see below) |
 | Listening statistics (Profile) | Settings → Listening: songs played, minutes, today, most heard artists — on this phone, no analytics |
 | Song cards ("metal you can send") | Now Playing → Share a card: the song engraved at story size, as an image |
 | Transfer out (M3U8 / CSV) | Settings → Transfer → Export a playlist, then the system share sheet |
 | Transfer in (M3U / M3U8 / CSV) | Settings → Transfer → Import a playlist file: each song is found in YouTube Music and the result is saved as a playlist |
 | Cast (Google Cast) | Not available; the Cast button says so |
-| Crossfade / Automix, equaliser, sources/addons, transfer, widget | Not ported (see below) |
+| Crossfade / Automix, sources/addons, widget | Not ported (see below) |
 
 Not portable as things stand, with the reason:
 
-- **Equaliser** — the player is `AVPlayer` on a resolved stream; there is no sample tap to filter.
-  An EQ needs the audio path rebuilt on `AVAudioEngine` (and the service's streams fed through it),
-  which is a rewrite of playback rather than a screen.
+- **Equaliser while streaming** — the seven tunings are real, applied through `AVAudioEngine` and
+  `AVAudioUnitEQ`, and drawn from the same filter arithmetic the engine is given. They reach songs
+  that are files on the phone (kept or imported). `AVPlayer`, which plays the service's streams,
+  exposes no sample tap, so a streaming song plays as the service sends it; Settings says that
+  rather than offering a switch that does nothing.
 - **Automix** — needs the on-device tempo/beat/phrase analysis the Android player runs.
 - **Cast** — needs the Google Cast SDK and its receiver registration; the app builds with SwiftPM
   only and no third-party binaries.

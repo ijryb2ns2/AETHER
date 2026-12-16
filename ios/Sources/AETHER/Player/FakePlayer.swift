@@ -41,6 +41,10 @@ final class FakePlayer: ObservableObject {
     private let streamResolver = YouTubeMusicStreamResolver()
     private var remoteCommandsConfigured = false
     private var sleepCheckTimer: Timer?
+    /// The equaliser's own engine, used only for songs already on the phone.
+    private let eqEngine = EqualiserEngine()
+    private var eqActive = false
+    private var eqClock: Timer?
 
     /// Settings → Sound → Data saver: ask the service for the smaller stream.
     private static var dataSaver: Bool {
@@ -154,6 +158,7 @@ final class FakePlayer: ObservableObject {
         sleepCheckTimer?.invalidate()
         sleepCheckTimer = nil
         audioPlayer?.pause()
+        if eqActive { eqEngine.pause() }
         if isPlaying { state.pause() }
         stopTimer()
         updateNowPlayingInfo()
@@ -304,6 +309,22 @@ final class FakePlayer: ObservableObject {
 
     func toggle() {
         feel(.soft)
+        if eqActive {
+            if isPlaying {
+                eqEngine.pause()
+                state.pause()
+            } else {
+                if state.status == .ended || state.positionMs >= (state.durationMsForProgress ?? Int64.max) {
+                    eqEngine.seek(to: 0)
+                    state.positionMs = 0
+                }
+                eqEngine.play()
+                state.status = .playing
+            }
+            updateNowPlayingInfo()
+            objectWillChange.send()
+            return
+        }
         if let audioPlayer, activeStreamID != nil {
             if isPlaying {
                 audioPlayer.pause()
@@ -352,7 +373,7 @@ final class FakePlayer: ObservableObject {
     private func advance(by delta: Int) {
         guard !queue.isEmpty else { return }
         if delta > 0, state.trackIndex == queue.count - 1, state.repeatMode == .off {
-            if let audioPlayer { audioPlayer.pause() } else { stopTimer() }
+            if eqActive { eqEngine.pause() } else if let audioPlayer { audioPlayer.pause() } else { stopTimer() }
             state.status = .ended
             updateNowPlayingInfo()
             objectWillChange.send()
@@ -380,6 +401,9 @@ final class FakePlayer: ObservableObject {
         state.seek(toMs: position, durationMs: state.durationMsForProgress ?? currentTrack.durationMs)
         if let audioPlayer {
             audioPlayer.seek(to: CMTime(value: position, timescale: 1000), toleranceBefore: .zero, toleranceAfter: .zero)
+        }
+        if eqActive {
+            eqEngine.seek(to: Double(position) / 1000)
         }
         updateNowPlayingInfo()
         objectWillChange.send()
@@ -421,6 +445,12 @@ final class FakePlayer: ObservableObject {
                     stream = try await self.streamResolver.resolve(videoID: videoId, efficient: Self.dataSaver)
                 }
                 guard !Task.isCancelled, self.taskToken == token, self.activeStreamID == videoId else { return }
+                // A file with the equaliser on goes through AVAudioEngine; anything else, or the
+                // engine refusing it, takes the ordinary player below.
+                if stream.url.isFileURL, !video, EQStore.shared.isEnabled,
+                   self.startEqualised(track: track, url: stream.url, resumeAtMs: resumeAtMs) {
+                    return
+                }
                 self.configureAudioSession()
                 let audioAsset = AVURLAsset(url: stream.url,
                                             options: Self.assetOptions(headers: stream.headers,
@@ -585,12 +615,13 @@ final class FakePlayer: ObservableObject {
                 switch type {
                 case .began:
                     self.audioPlayer?.pause()
+                    if self.eqActive { self.eqEngine.pause() }
                     if self.isPlaying { self.state.pause() }
                 case .ended:
                     let rawOptions = notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
                     if AVAudioSession.InterruptionOptions(rawValue: rawOptions).contains(.shouldResume),
                        self.activeStreamID != nil {
-                        self.audioPlayer?.play()
+                        if self.eqActive { self.eqEngine.play() } else { self.audioPlayer?.play() }
                         self.state.status = .playing
                     }
                 @unknown default: break
@@ -647,8 +678,87 @@ final class FakePlayer: ObservableObject {
         }
     }
 
+    // MARK: Equaliser (songs on the phone)
+
+    /// True when the song playing now is going through the equaliser's engine.
+    var isEqualised: Bool { eqActive }
+
+    /// Starts a file through AVAudioEngine and its tuning. Returns false when the engine will not
+    /// take it, so the ordinary player handles the same file instead.
+    private func startEqualised(track: Track, url: URL, resumeAtMs: Int64) -> Bool {
+        do {
+            try eqEngine.load(url: url, profile: EQStore.shared.profile)
+            eqEngine.onFinish = { [weak self] in self?.equalisedDidFinish() }
+            if resumeAtMs > 0 { eqEngine.seek(to: Double(resumeAtMs) / 1000) }
+            eqActive = true
+            eqEngine.play()
+            isLoadingStream = false
+            consecutiveFailures = 0
+            state.status = .playing
+            state.positionMs = resumeAtMs
+            state.durationMsForProgress = eqEngine.duration > 0
+                ? Int64(eqEngine.duration * 1000)
+                : track.durationMs
+            startEQClock()
+            updateNowPlayingInfo()
+            objectWillChange.send()
+            return true
+        } catch {
+            NSLog("AETHER: the equaliser could not start (%@); playing the file directly",
+                  error.localizedDescription)
+            eqActive = false
+            return false
+        }
+    }
+
+    private func startEQClock() {
+        eqClock?.invalidate()
+        eqClock = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, self.eqActive else { return }
+                self.state.positionMs = Int64(max(0, self.eqEngine.currentTime) * 1000)
+                if self.state.status == .playing { ListeningStats.shared.add(0.25, to: self.currentTrack) }
+                self.objectWillChange.send()
+            }
+        }
+    }
+
+    private func stopEqualised() {
+        eqClock?.invalidate()
+        eqClock = nil
+        guard eqActive else { return }
+        eqActive = false
+        eqEngine.stop()
+    }
+
+    /// A file has played out, through the equaliser: the same walk the ordinary player takes.
+    private func equalisedDidFinish() {
+        if sleepTimer.atEndOfTrack {
+            sleepTimerFired()
+            return
+        }
+        if state.repeatMode == .one {
+            seek(toMs: 0)
+            eqEngine.play()
+        } else {
+            advance(by: 1)
+        }
+    }
+
+    /// Settings turned the equaliser on or off, or chose another tuning: the song now playing
+    /// starts again where it is, so the change is heard now rather than from the next song.
+    func equaliserChanged() {
+        if eqActive, EQStore.shared.isEnabled {
+            eqEngine.apply(EQStore.shared.profile)
+            return
+        }
+        guard isStreaming, !showsVideo else { return }
+        startStream(for: currentTrack, video: false, resumeAtMs: state.positionMs)
+    }
+
     private func clearAudioPlayer() {
         stopTimer()
+        stopEqualised()
         if let timeObserver, let audioPlayer { audioPlayer.removeTimeObserver(timeObserver) }
         timeObserver = nil
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
@@ -698,6 +808,7 @@ final class FakePlayer: ObservableObject {
     deinit {
         timer?.invalidate()
         sleepCheckTimer?.invalidate()
+        eqClock?.invalidate()
         if let timeObserver, let audioPlayer { audioPlayer.removeTimeObserver(timeObserver) }
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
         if let interruptionObserver { NotificationCenter.default.removeObserver(interruptionObserver) }

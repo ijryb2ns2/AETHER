@@ -11,6 +11,7 @@ struct SettingsView: View {
     @ObservedObject private var stats = ListeningStats.shared
     @ObservedObject private var device = DeviceLibrary.shared
     @ObservedObject private var transfer = PlaylistTransfer.shared
+    @ObservedObject private var eq = EQStore.shared
     @State private var shareFile: PlaylistTransfer.ShareFile?
     @State private var showTransferImporter = false
     @State private var showConnectionSheet = false
@@ -53,6 +54,8 @@ struct SettingsView: View {
                         listeningCard
 
                         transferCard
+
+                        equaliserCard
 
                         PlaybackPreferencesView()
 
@@ -125,6 +128,76 @@ struct SettingsView: View {
             }
             Button("Cancel", role: .cancel) { playlistToDelete = nil }
         } message: { Text("This removes the playlist from your YouTube Music account.") }
+    }
+
+    /// The equaliser: the seven tunings Android ships, drawn from the same filter arithmetic the
+    /// engine is given. It shapes songs already on the phone — files, not the streaming player.
+    @ViewBuilder
+    private var equaliserCard: some View {
+        let profile = eq.profile
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Equaliser")
+                    .font(AETHERFont.display(28))
+                    .foregroundStyle(.white)
+                Spacer()
+                Toggle("", isOn: Binding(
+                    get: { eq.isEnabled },
+                    set: { on in
+                        eq.setEnabled(on)
+                        player.equaliserChanged()
+                    }))
+                    .labelsHidden()
+                    .tint(Ink.signal)
+            }
+
+            Text(eq.isEnabled
+                 ? "Shaping songs already on this phone — kept songs and files you imported."
+                 : "Off. Turn it on to shape songs on this phone; streaming songs play as the service sends them.")
+                .font(AETHERFont.meta(12))
+                .foregroundStyle(Ink.grey)
+                .fixedSize(horizontal: false, vertical: true)
+
+            EqualiserCurve(filters: profile.filters)
+                .frame(height: 92)
+                .opacity(eq.isEnabled ? 1 : 0.4)
+
+            Text(profile.name.uppercased())
+                .font(AETHERFont.label(9)).tracking(1.4)
+                .foregroundStyle(.white)
+            if let detail = profile.detail {
+                Text(detail)
+                    .font(AETHERFont.meta(11))
+                    .foregroundStyle(Ink.dim)
+            }
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(EQTunings.all) { tuning in
+                        Button {
+                            eq.choose(tuning)
+                            player.equaliserChanged()
+                        } label: {
+                            Text(tuning.name)
+                                .font(AETHERFont.label(9)).tracking(1.1)
+                                .foregroundStyle(tuning.id == profile.id ? Ink.black : .white)
+                                .padding(.horizontal, 14).frame(height: 34)
+                                .background(tuning.id == profile.id ? AnyShapeStyle(.white) : AnyShapeStyle(Ink.coal),
+                                            in: Capsule())
+                                .overlay(Capsule().stroke(Ink.hairline, lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!eq.isEnabled)
+                        .opacity(eq.isEnabled ? 1 : 0.5)
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Ink.coal.opacity(0.55), in: RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Ink.hairline, lineWidth: 1))
     }
 
     /// Android's listening statistics, kept on this phone: what was played and who by.
