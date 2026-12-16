@@ -26,9 +26,9 @@ struct PlaybackPreferencesView: View {
         VStack(alignment: .leading, spacing: 26) {
             settingSection("I", "Sound") {
                 PreferenceToggle(title: "Data saver", detail: "Prefer lower-bitrate streams on metered connections.", value: $dataSaver)
-                PreferenceToggle(title: "Automix", detail: "Prepare tempo- and phrase-aware transitions between tracks.", value: $automix)
-                PreferenceChoice(title: "Crossfade", detail: "Blend the end of one track into the next.", options: ["Off", "2s", "4s", "6s", "8s", "10s", "12s"], selection: $crossfade)
-                PreferenceChoice(title: "ReplayGain", detail: "Use embedded loudness metadata to even out track levels.", options: ["Off", "By song", "By album"], selection: $replayGain)
+                PreferenceToggle(title: "Automix", detail: "Not on iOS: tempo- and beat-aware transitions need the on-device beat analysis AETHER runs on Android.", value: .constant(false), available: false)
+                PreferenceChoice(title: "Crossfade", detail: "Blend the end of one song into the next. Songs played through the equaliser do not blend.", options: ["Off", "2s", "4s", "6s", "8s", "10s", "12s"], selection: $crossfade)
+                PreferenceChoice(title: "ReplayGain", detail: "Not on iOS yet: AETHER does not read loudness tags here, so it cannot even the levels.", options: ["Off", "By song", "By album"], selection: $replayGain, available: false)
             }
 
             settingSection("II", "Feel") {
@@ -83,6 +83,8 @@ private struct PreferenceToggle: View {
     let title: String
     let detail: String
     @Binding var value: Bool
+    /// A switch AETHER for iOS cannot honour is shown, explained, and not offered as a lie.
+    var available = true
 
     var body: some View {
         HStack(alignment: .center, spacing: 14) {
@@ -93,8 +95,10 @@ private struct PreferenceToggle: View {
             Spacer(minLength: 8)
             Toggle(title, isOn: $value).labelsHidden().tint(Ink.signal)
                 .accessibilityLabel(title)
+                .disabled(!available)
         }
         .padding(.vertical, 5)
+        .opacity(available ? 1 : 0.45)
     }
 }
 
@@ -103,6 +107,7 @@ private struct PreferenceChoice: View {
     let detail: String
     let options: [String]
     @Binding var selection: Int
+    var available = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
@@ -120,11 +125,13 @@ private struct PreferenceChoice: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(selection == index ? .isSelected : [])
+                        .disabled(!available)
                     }
                 }
             }
         }
         .padding(.vertical, 5)
+        .opacity(available ? 1 : 0.45)
         .onChange(of: selection) { _, newValue in
             selection = min(max(newValue, 0), options.count - 1)
         }

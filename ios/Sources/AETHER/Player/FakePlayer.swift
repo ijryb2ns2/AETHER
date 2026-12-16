@@ -43,12 +43,23 @@ final class FakePlayer: ObservableObject {
     private var sleepCheckTimer: Timer?
     /// The equaliser's own engine, used only for songs already on the phone.
     private let eqEngine = EqualiserEngine()
+    /// The second player a crossfade needs: the next song, sounding under the end of this one.
+    private var fadePlayer: AVPlayer?
+    private var fadeItem: AVPlayerItem?
+    private var fadeTarget: Int?
+    private var fadeTimer: Timer?
+    private var fadeStartedAt: Date?
     private var eqActive = false
     private var eqClock: Timer?
 
     /// Settings → Sound → Data saver: ask the service for the smaller stream.
     private static var dataSaver: Bool {
         UserDefaults.standard.bool(forKey: "aether.settings.dataSaver")
+    }
+
+    /// Settings → Sound → Crossfade, in seconds: the picker's 1…6 mean 2, 4, 6, 8, 10 and 12.
+    private static var crossfadeSeconds: Double {
+        Double(UserDefaults.standard.integer(forKey: "aether.settings.crossfade")) * 2
     }
 
     /// Settings → Feel → Haptics, read at the moment of the tap.
@@ -157,6 +168,7 @@ final class FakePlayer: ObservableObject {
         sleepTimer = SleepTimerState()
         sleepCheckTimer?.invalidate()
         sleepCheckTimer = nil
+        cancelCrossfade()
         audioPlayer?.pause()
         if eqActive { eqEngine.pause() }
         if isPlaying { state.pause() }
@@ -327,6 +339,7 @@ final class FakePlayer: ObservableObject {
         }
         if let audioPlayer, activeStreamID != nil {
             if isPlaying {
+                cancelCrossfade()
                 audioPlayer.pause()
                 state.pause()
             } else {
@@ -405,6 +418,7 @@ final class FakePlayer: ObservableObject {
         if eqActive {
             eqEngine.seek(to: Double(position) / 1000)
         }
+        cancelCrossfade()
         updateNowPlayingInfo()
         objectWillChange.send()
     }
@@ -584,12 +598,17 @@ final class FakePlayer: ObservableObject {
                 if self.state.status == .playing { ListeningStats.shared.add(0.25, to: self.currentTrack) }
                 let duration = CMTimeGetSeconds(item.duration)
                 if duration.isFinite && duration > 0 { self.state.durationMsForProgress = Int64(duration * 1000) }
+                self.maybeCrossfade(position: ms / 1000, duration: duration)
                 self.objectWillChange.send()
             }
         }
         endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
+                if self.fadeTarget != nil {
+                    self.promoteFade()
+                    return
+                }
                 if self.sleepTimer.atEndOfTrack {
                     self.sleepTimerFired()
                     return
@@ -678,6 +697,140 @@ final class FakePlayer: ObservableObject {
         }
     }
 
+    // MARK: Crossfade
+
+    /// Where the queue goes next, the same way `advance` decides it, or nil at the end.
+    private func nextQueueIndex() -> Int? {
+        guard queue.count > 1 else { return nil }
+        if state.shuffle {
+            return queue.indices.filter { $0 != state.trackIndex }.randomElement()
+        }
+        let next = state.trackIndex + 1
+        if next < queue.count { return next }
+        return state.repeatMode == .all ? 0 : nil
+    }
+
+    /// Starts the next song under the end of this one, when Settings asks for a crossfade and
+    /// there is somewhere to go. Only the streaming player takes part: with the equaliser on,
+    /// files play through AVAudioEngine, which has no second voice to fade.
+    private func maybeCrossfade(position: Double, duration: Double) {
+        let seconds = Self.crossfadeSeconds
+        guard seconds > 0, duration.isFinite, duration > 0,
+              fadeTarget == nil, fadePlayer == nil,
+              !showsVideo, !sleepTimer.atEndOfTrack, !eqActive,
+              state.repeatMode != .one, state.status == .playing,
+              let index = nextQueueIndex() else { return }
+        let remaining = duration - position
+        guard remaining > 0.4, remaining <= seconds + 0.4 else { return }
+        beginCrossfade(to: index, over: min(seconds, remaining))
+    }
+
+    private func beginCrossfade(to index: Int, over seconds: Double) {
+        guard queue.indices.contains(index) else { return }
+        let next = queue[index]
+        guard hasSound(next) else { return }
+        fadeTarget = index
+        let token = taskToken
+        Task { [weak self] in
+            guard let self else { return }
+            let stream: YouTubeAudioStream
+            do {
+                if let file = DeviceLibrary.shared.fileURL(for: next.id.value) {
+                    stream = YouTubeAudioStream(url: file, mimeType: "audio/mp4", bitrate: 0,
+                                                userAgent: "", headers: [:], expiresAtMs: nil)
+                } else {
+                    stream = try await self.streamResolver.resolve(videoID: next.id.key,
+                                                                   efficient: Self.dataSaver)
+                }
+            } catch {
+                if self.fadeTarget == index { self.fadeTarget = nil }
+                return
+            }
+            guard self.taskToken == token, self.fadeTarget == index, self.audioPlayer != nil else {
+                if self.fadeTarget == index { self.fadeTarget = nil }
+                return
+            }
+            let asset = AVURLAsset(url: stream.url,
+                                   options: Self.assetOptions(headers: stream.headers,
+                                                              userAgent: stream.userAgent))
+            let item = AVPlayerItem(asset: asset)
+            let player = AVPlayer(playerItem: item)
+            player.volume = 0
+            self.fadePlayer = player
+            self.fadeItem = item
+            player.play()
+            self.startFadeRamp(over: seconds)
+        }
+    }
+
+    /// The blend: this song down as the next one up, over `seconds`.
+    private func startFadeRamp(over seconds: Double) {
+        fadeStartedAt = Date()
+        fadeTimer?.invalidate()
+        fadeTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, let started = self.fadeStartedAt else { return }
+                let progress = min(1, max(0, Date().timeIntervalSince(started) / max(seconds, 0.1)))
+                self.audioPlayer?.volume = Float(1 - progress)
+                self.fadePlayer?.volume = Float(progress)
+                if progress >= 1 { self.promoteFade() }
+            }
+        }
+    }
+
+    /// Hands playback over to the song that was fading in, keeping where it has reached, so the
+    /// queue, the lock screen and the counters all move to it.
+    private func promoteFade() {
+        fadeTimer?.invalidate()
+        fadeTimer = nil
+        fadeStartedAt = nil
+        guard let incoming = fadePlayer, let item = fadeItem, let index = fadeTarget,
+              queue.indices.contains(index) else {
+            cancelCrossfade()
+            return
+        }
+        fadePlayer = nil
+        fadeItem = nil
+        fadeTarget = nil
+
+        if let timeObserver, let audioPlayer { audioPlayer.removeTimeObserver(timeObserver) }
+        timeObserver = nil
+        if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
+        endObserver = nil
+        itemStatusObservation = nil
+        timeControlObservation = nil
+        audioPlayer?.pause()
+        audioPlayer?.volume = 1
+
+        audioPlayer = incoming
+        incoming.volume = 1
+        let track = queue[index]
+        state.trackIndex = index
+        currentTrack = track
+        showsVideo = false
+        activeStreamID = track.id.key
+        isLoadingStream = false
+        state.status = .playing
+        state.positionMs = 0
+        state.durationMsForProgress = track.durationMs
+        ListeningStats.shared.count(track)
+        attachPlaybackObservers(to: incoming, item: item, videoId: track.id.key)
+        updateNowPlayingInfo()
+        objectWillChange.send()
+    }
+
+    /// Puts the blend away: the next song stops, this one comes back to full.
+    private func cancelCrossfade() {
+        fadeTimer?.invalidate()
+        fadeTimer = nil
+        fadeStartedAt = nil
+        fadeTarget = nil
+        fadePlayer?.pause()
+        fadePlayer = nil
+        fadeItem = nil
+        audioPlayer?.volume = 1
+    }
+
     // MARK: Equaliser (songs on the phone)
 
     /// True when the song playing now is going through the equaliser's engine.
@@ -759,6 +912,7 @@ final class FakePlayer: ObservableObject {
     private func clearAudioPlayer() {
         stopTimer()
         stopEqualised()
+        cancelCrossfade()
         if let timeObserver, let audioPlayer { audioPlayer.removeTimeObserver(timeObserver) }
         timeObserver = nil
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
@@ -809,6 +963,8 @@ final class FakePlayer: ObservableObject {
         timer?.invalidate()
         sleepCheckTimer?.invalidate()
         eqClock?.invalidate()
+        fadeTimer?.invalidate()
+        fadePlayer?.pause()
         if let timeObserver, let audioPlayer { audioPlayer.removeTimeObserver(timeObserver) }
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
         if let interruptionObserver { NotificationCenter.default.removeObserver(interruptionObserver) }

@@ -111,13 +111,14 @@ Brought across in 3.5.0 (or earlier), working in this build:
 | Local files (OnThisPhone, MusicFolders) | Library → On phone: Import files copies them in and reads their tags; Downloads holds what was kept |
 | History | Library → History, from the account's own history |
 | Start radio (Station) | On any song: Start radio, the service's list round it |
+| Crossfade | Settings → Sound → Crossfade (2–12 s): the next song resolves ahead and sounds under the end of this one, then takes over where it has reached. Songs through the equaliser do not blend |
 | Equaliser (Equaliser.kt, EqMath, EqTunings) | Settings → Equaliser: the same seven tunings and the same RBJ filter arithmetic, drawn and applied; shapes songs on the phone (see below) |
 | Listening statistics (Profile) | Settings → Listening: songs played, minutes, today, most heard artists — on this phone, no analytics |
 | Song cards ("metal you can send") | Now Playing → Share a card: the song engraved at story size, as an image |
 | Transfer out (M3U8 / CSV) | Settings → Transfer → Export a playlist, then the system share sheet |
 | Transfer in (M3U / M3U8 / CSV) | Settings → Transfer → Import a playlist file: each song is found in YouTube Music and the result is saved as a playlist |
 | Cast (Google Cast) | Not available; the Cast button says so |
-| Crossfade / Automix, sources/addons, widget | Not ported (see below) |
+| Automix, sources/addons, widget | Not ported (see below) |
 
 Not portable as things stand, with the reason:
 
@@ -133,8 +134,8 @@ Not portable as things stand, with the reason:
   shared container); it is a project-shape change rather than a screen, and is not done here.
 - **Sources / add-ons** — an add-on protocol client is not ported; AETHER reads YouTube Music,
   songs kept on the phone and files you import, and nothing else.
-- **Crossfade** — with one `AVPlayer` there is nothing to blend across; it needs a second player
-  and a hand-over, which is the same rewrite the equaliser needs.
+- **Automix** — needs the on-device tempo/beat/phrase analysis the Android player runs; the
+  Settings row says so and is not offered.
 
 ## iPhone acceptance checklist
 
